@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renfo genou</title>
+<link rel="icon" href="data:,">
+<style>
+/* Tout est en rem : la taille de base suit l'écran, pour rester lisible à 2 m. */
+:root{
+  --bg:#0d1218; --panel:#17202a; --panel2:#212d3a; --line:#3a4958; --ink:#f6f8fa; --soft:#c3ced9;
+  --work:#ffb52e; --work-ink:#1d1300; --ok:#3df08a; --lvl:#5cd6ff; --bad:#ff7a6b; --rest:#0c2f45;
+  --cond:"Avenir Next Condensed","Barlow Condensed","Roboto Condensed","Arial Narrow",sans-serif;
+  --text:"Avenir Next","Segoe UI",system-ui,sans-serif;
+}
+html{font-size:clamp(11px,min(1.111vw,1.95vh),34px)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-weight:500;line-height:1.25;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:.7rem;background:var(--panel2);padding:.5rem 1rem;font-weight:600}
+button:hover{background:#2c3b4b}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:.25rem solid var(--lvl);outline-offset:.15rem}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--cond);font-weight:700;line-height:1.02;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+.primary{background:var(--work);color:var(--work-ink);font-family:var(--cond);font-weight:700}
+.primary:hover{background:#ffc658}
+.screen{height:100vh;padding:1rem 1.25rem;display:none}
+body[data-screen=home] #home,body[data-screen=session] #session{display:grid}
+body[data-screen=recap] #recap{display:block;height:auto;min-height:100vh}
+
+/* Scène 3D */
+#stage{position:relative;width:100%;height:100%;min-height:0;border-radius:1.2rem;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#31404f,#18212b 75%)}
+#gl{position:absolute;inset:0}
+#gl canvas{display:block;touch-action:none;cursor:grab}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.bar{position:absolute;left:.8rem;right:.8rem;display:flex;gap:.5rem;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto}
+.bar button,.bar a,.bar label{background:rgba(13,18,24,.82);font-size:1.2rem;font-weight:600;border-radius:.6rem;padding:.45rem .85rem;color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap}
+.bar button:hover,.bar a:hover,.bar label:hover{background:#2c3b4b}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar .gap{flex:1}
+.bar label:focus-within{outline:.25rem solid var(--lvl)}
+.bar input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.caption{position:absolute;left:0;right:0;bottom:0;padding:2.6rem 1.2rem .8rem;background:linear-gradient(transparent,rgba(13,18,24,.93) 45%);pointer-events:none}
+.caption p{font-family:var(--cond);font-weight:700;font-size:2.15rem;line-height:1.1}
+.legend{display:flex;gap:1.3rem;flex-wrap:wrap;font-size:1.15rem;color:var(--soft);margin-top:.35rem}
+.legend i{display:inline-block;width:1.6rem;height:.35rem;border-radius:1rem;vertical-align:middle;margin-right:.45rem}
+#noGL{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:2rem;font-size:1.5rem;gap:1rem}
+#stage.drop::after{content:"Dépose ta vidéo ici";position:absolute;inset:.6rem;border:.3rem dashed var(--lvl);border-radius:1rem;display:grid;place-content:center;font-size:2.4rem;font-weight:700;background:rgba(13,18,24,.85)}
+
+/* Accueil */
+#home{grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:1.4rem}
+.left{display:flex;flex-direction:column;gap:1rem;min-height:0}
+.left h1{font-size:4rem}
+.left .lead{font-size:1.45rem;color:var(--soft);max-width:36em}
+.choice:not(.primary){background:var(--panel2)}
+.choice{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.35rem;text-align:left;border-radius:1.2rem;padding:1rem 1.6rem;min-height:0}
+.choice b{font-family:var(--cond);font-size:3.1rem;line-height:1}
+.choice span{font-size:1.5rem;font-weight:600}
+.choice small{font-size:1.2rem;font-weight:500;opacity:.85}
+.choice.primary span,.choice.primary small{font-family:var(--text)}
+.opts{display:flex;align-items:center;gap:.6rem;font-size:1.3rem;flex-wrap:wrap}
+.opts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.resume{background:var(--rest);border-radius:1rem;padding:.8rem 1.2rem;display:flex;align-items:center;gap:1rem;font-size:1.4rem}
+.resume span{flex:1}
+.right{display:flex;flex-direction:column;gap:.8rem;min-height:0}
+.right .slot{flex:1;min-height:0}
+.tabs{display:flex;flex-wrap:wrap;gap:.45rem}
+.tabs button{font-size:1.15rem;padding:.4rem .75rem}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* Séance */
+#session{grid-template-rows:auto minmax(0,1fr) auto;gap:.9rem}
+.top{display:flex;align-items:center;gap:.9rem}
+.top>button{font-size:1.2rem;white-space:nowrap}
+.prog{flex:1;display:flex;gap:.4rem}
+.prog div{min-width:0;padding:.2rem .2rem 0;font-size:1.05rem;font-weight:600;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog i{display:block;height:.95rem;border-radius:.3rem;background:var(--panel2);overflow:hidden;margin-bottom:.25rem}
+.prog i u{display:block;height:100%;background:var(--ok)}
+.prog .cur{color:var(--ink)}.prog .cur i{box-shadow:0 0 0 .16rem var(--ink)}
+.prog .stop i{background:repeating-linear-gradient(-45deg,var(--bad) 0 .4rem,var(--panel2) .4rem .8rem)}
+.mid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:1rem;min-height:0}
+.panel{background:var(--panel);border-radius:1.2rem;padding:1.1rem 1.4rem;display:flex;flex-direction:column;gap:.62rem;min-height:0;overflow:auto}
+.panel h2{font-size:3.1rem}
+.side{color:var(--work)}
+.stats{display:grid;grid-template-columns:auto auto 1fr;gap:.4rem 1.8rem;align-items:end}
+.stats dt{font-size:1.15rem;color:var(--soft)}
+.stats dd{margin:0;font-family:var(--cond);font-weight:700;font-size:3.1rem;line-height:1;white-space:nowrap}
+.sideline{font-size:1.75rem;font-weight:700;line-height:1.15}
+.sideline small{color:var(--soft);font-weight:500;font-size:1.3rem;display:block}
+.cues{display:flex;flex-direction:column;gap:.35rem}
+.cues h3{font-size:1.5rem;display:flex;gap:.5rem;align-items:center}
+.cues ul{list-style:none;padding:0;display:grid;gap:.24rem}
+.cues li{font-size:1.5rem;line-height:1.18;padding-left:1.9rem;position:relative}
+.cues li::before{position:absolute;left:0;font-weight:800}
+.good li::before{content:"✓";color:var(--ok)}.good h3{color:var(--ok)}
+.err li::before{content:"✕";color:var(--bad)}.err h3{color:var(--bad)}
+.setup li::before{content:"•";color:var(--lvl)}
+.sw{display:flex;gap:.4rem;margin-top:.1rem}
+.vids{display:flex;flex-direction:column;align-items:flex-end;gap:.4rem}.vids>span{display:flex;gap:.4rem}
+.sw button{font-size:1.3rem;padding:.35rem .9rem}
+.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.panel.count{background:var(--rest);gap:.5rem}
+.panel.count.run{background:#17351f}
+.panel.count.soon{background:#5a3a00}
+.big{font-family:var(--cond);font-weight:700;font-size:12.2rem;line-height:.86;letter-spacing:-.02em}
+.big.sm{font-size:8.6rem}
+.kick{font-family:var(--cond);font-weight:700;font-size:2.4rem;line-height:1.05}
+.next{font-size:1.7rem;font-weight:700}
+.next small{display:block;font-size:1.35rem;font-weight:500;color:var(--soft)}
+.foot{display:grid;grid-template-columns:auto auto auto minmax(15rem,1fr);gap:.9rem 1.6rem;align-items:end;background:var(--panel);border-radius:1.2rem;padding:.8rem 1.2rem}
+.foot .who{grid-column:1/-1;font-size:1.25rem;font-weight:600;color:var(--lvl);margin-bottom:-.4rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.who button{color:var(--ink);font-size:1.2rem;padding:.3rem .8rem}.who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fld{display:grid;gap:.3rem}
+.fld>span{font-size:1.2rem;font-weight:600;color:var(--soft);white-space:nowrap}
+.step{display:flex;align-items:stretch;height:4.2rem}
+.step button{width:3.3rem;font-size:2rem;padding:0;border-radius:.7rem 0 0 .7rem}.step button:last-child{border-radius:0 .7rem .7rem 0}
+.step input{width:5.2rem;text-align:center;border:0;background:#0a0f14;font-family:var(--cond);font-weight:700;font-size:2.5rem;appearance:textfield;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{appearance:none;margin:0}
+.pain{display:flex;gap:.22rem;height:4.2rem}
+.pain button{width:2.75rem;padding:0;font-family:var(--cond);font-size:1.9rem;border-radius:.45rem}
+.pain button.hot{color:#ffc2ba}
+.pain button[aria-pressed=true]{background:var(--ok);color:#00210e}
+.pain button.hot[aria-pressed=true]{background:var(--bad);color:#2a0500}
+.go{height:5.6rem;font-size:3rem;border-radius:1rem;width:100%;line-height:1;padding:.3rem 1rem}
+.go.long{font-size:2rem}
+.go small{display:block;font-family:var(--text);font-size:1.05rem;font-weight:600;margin-top:.25rem}
+.alert{background:var(--bad);color:#2a0500;border-radius:1rem;padding:.9rem 1.3rem;font-size:1.35rem;font-weight:600}
+.alert b{display:block;font-family:var(--cond);font-size:2.7rem;line-height:1.02}
+.foot.danger{box-shadow:0 0 0 .3rem var(--bad)}
+
+/* Récap */
+#recap{max-width:86rem;margin:0 auto;padding:2rem}
+#recap h1{font-size:4rem;margin-bottom:1rem}
+.kpi{display:flex;gap:3.5rem;flex-wrap:wrap;margin-bottom:1.4rem}
+.kpi dt{font-size:1.25rem;color:var(--soft)}.kpi dd{margin:0;font-family:var(--cond);font-weight:700;font-size:3.2rem;line-height:1.05}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:1.45rem}
+th{text-align:left;color:var(--soft);font-weight:600;font-size:1.2rem;padding:.5rem 1rem .5rem 0}
+td{border-top:1px solid var(--line);padding:.7rem 1rem .7rem 0;vertical-align:top}
+td:first-child{font-weight:700}
+.acts{display:flex;gap:1rem;margin:0 0 1.2rem;flex-wrap:wrap}
+.acts button{font-size:1.6rem;padding:.9rem 1.6rem}
+#txt{margin-top:1.4rem;width:100%;height:20rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:1rem;padding:1rem;font:500 1.2rem/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+
+@media (max-width:900px){
+  html{font-size:13px}
+  .screen{height:auto;min-height:100vh}
+  #home,.mid{grid-template-columns:minmax(0,1fr)}
+  .slot{height:60vh}.right .slot{flex:none}
+  .top{flex-wrap:wrap}.prog{order:9;flex-basis:100%}
+  .foot{grid-template-columns:auto auto 1fr}.foot .painf,.foot .gof{grid-column:1/-1}
+  .pain button{flex:1;width:auto}.panel{overflow:visible}
+}
+</style>
+</head>
+<body data-screen="home">
+
+<section id="home" class="screen">
+  <div class="left">
+    <h1>Renfo genou</h1>
+    <p class="lead">Qualité et contrôle du genou et de la hanche à chaque répétition. Si le genou dépasse 2/10, on arrête l'exercice.</p>
+    <div class="resume" id="resume" hidden><span id="resumeTxt"></span><button data-act="resume" class="primary">Reprendre</button></div>
+    <button class="choice primary" data-act="start" data-type="courte"><b>Séance courte</b><span id="durC"></span><small id="estC"></small></button>
+    <button class="choice" data-act="start" data-type="complete"><b>Séance complète</b><span id="durL"></span><small id="estL"></small></button>
+    <div class="opts"><span>Récup après droite + gauche</span><span id="restOpts" class="opts"></span><button data-act="beep">Tester le son</button></div>
+  </div>
+  <div class="right">
+    <div class="slot" id="slotHome"></div>
+    <div class="tabs" id="moves" aria-label="Revoir un mouvement"></div>
+  </div>
+</section>
+
+<section id="session" class="screen">
+  <header class="top">
+    <button data-act="prevEx">◀ Exercice précédent</button>
+    <div class="prog" id="prog" role="img"></div>
+    <button data-act="nextEx">Exercice suivant ▶</button>
+    <button data-act="stopSession">Terminer</button>
+  </header>
+  <div class="mid">
+    <div class="slot" id="slotSession"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <footer class="foot" id="foot"></footer>
+</section>
+
+<section id="recap" class="screen"></section>
+
+<div id="stage">
+  <div id="gl"></div>
+  <video id="vid" muted loop playsinline controls hidden></video>
+  <div id="noGL" hidden><b>Animation 3D indisponible</b><span>Elle a besoin d'internet au premier chargement et d'un navigateur avec WebGL. Le reste de la séance fonctionne, et le bouton vidéo aussi.</span></div>
+  <div class="bar" style="top:.8rem">
+    <span id="views" style="display:flex;gap:.4rem;align-self:flex-start">
+      <button data-act="view" data-v="orbit" aria-pressed="true">⟳ 360°</button><button data-act="view" data-v="face" aria-pressed="false">Face</button><button data-act="view" data-v="profil" aria-pressed="false">Profil</button><button data-act="view" data-v="trois" aria-pressed="false">3/4</button>
+    </span>
+    <span class="gap"></span>
+    <span class="vids"><a id="yt" target="_blank" rel="noopener">Voir une vraie vidéo ↗</a>
+    <label id="addVid">Ajouter ma vidéo<input type="file" id="file" accept="video/*"></label>
+    <span><button data-act="toggleVid" id="togVid" hidden></button>
+    <button data-act="delVid" id="delVid" hidden aria-label="Retirer ma vidéo">✕</button></span></span>
+  </div>
+  <div class="caption" id="caption"><p id="cap"></p><div class="legend" id="legend"></div></div>
+</div>
+
+<script>
+/* =====================================================================
+   1. MANNEQUIN 3D
+   Repère "canonique" : le mannequin regarde vers +z, sa droite est en -x.
+   W = jambe / côté qui travaille (canonique : droite), F = l'autre côté.
+   Pour le côté gauche, toute la scène est retournée en miroir.
+   Unités : mètres (mannequin d'environ 1,75 m). Angles en degrés.
+   ===================================================================== */
+const RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const win = (t, a, b, f = .25) => smooth((t - a) / f) * smooth((b - t) / f);
+
+/* Images clés : [temps, valeur, 1 si on traverse sans s'arrêter]. Hermite cubique monotone. */
+function tr(t, keys) {
+  const n = keys.length;
+  if (t <= keys[0][0]) return keys[0][1];
+  if (t >= keys[n - 1][0]) return keys[n - 1][1];
+  let i = 0; while (t > keys[i + 1][0]) i++;
+  const slope = j => (keys[j + 1][1] - keys[j][1]) / (keys[j + 1][0] - keys[j][0]);
+  const tan = j => {
+    if (!keys[j][2] || j === 0 || j === n - 1) return 0;
+    const a = slope(j - 1), b = slope(j);
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  };
+  const h = keys[i + 1][0] - keys[i][0], u = (t - keys[i][0]) / h, u2 = u * u, u3 = u2 * u;
+  return keys[i][1] * (2 * u3 - 3 * u2 + 1) + tan(i) * h * (u3 - 2 * u2 + u)
+       + keys[i + 1][1] * (3 * u2 - 2 * u3) + tan(i + 1) * h * (u3 - u2);
+}
+/* Images clés cycliques (phase 0..1) pour les gammes. */
+function cyc(p, keys) {
+  p = ((p % 1) + 1) % 1;
+  const n = keys.length, K = i => { const w = Math.floor(i / n), k = keys[i - w * n]; return [k[0] + w, k[1]]; };
+  let i = -1; while (i + 1 < n && keys[i + 1][0] <= p) i++;
+  const a = K(i - 1), b = K(i), c = K(i + 1), d = K(i + 2);
+  const h = c[0] - b[0], u = (p - b[0]) / h, u2 = u * u, u3 = u2 * u;
+  const m1 = (c[1] - a[1]) / (c[0] - a[0]) * h, m2 = (d[1] - b[1]) / (d[0] - b[0]) * h;
+  return b[1] * (2 * u3 - 3 * u2 + 1) + m1 * (u3 - 2 * u2 + u) + c[1] * (3 * u2 - 2 * u3) + m2 * (u3 - u2);
+}
+
+const BODY = { hw: .095, th: .43, sh: .42, ah: .08, bf: .125, sw: .18, ua: .30, fa: .25 };
+
+function makeRig(T) {
+  const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+  const Q = (x = 0, y = 0, z = 0) => new T.Quaternion().setFromEuler(new T.Euler(x * RAD, y * RAD, z * RAD, 'YXZ'));
+  const basis = (y, z) => { // y prioritaire, z approximatif
+    const yy = y.clone().normalize(), zz = z.clone().addScaledVector(yy, -z.dot(yy));
+    if (zz.lengthSq() < 1e-8) zz.set(1, 0, 0).addScaledVector(yy, -yy.x);
+    zz.normalize();
+    return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(yy.clone().cross(zz), yy, zz));
+  };
+  const vec = a => a.isVector3 ? a.clone() : V(...a);
+
+  function ik(a, target, l1, l2, pole) {
+    const d0 = target.clone().sub(a), dist = d0.length();
+    const d = clamp(dist, Math.abs(l1 - l2) + .001, l1 + l2 - .0004);
+    const dir = d0.normalize();
+    const p = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    return { mid: a.clone().addScaledVector(dir, x).addScaledVector(p, h), end: a.clone().addScaledVector(dir, d), err: Math.abs(dist - d) };
+  }
+
+  function spine(P, qP, qC) {
+    const rows = [], qAt = y => qP.clone().slerp(qC, smooth((y - .03) / .27));
+    let c = P.clone(); rows[3] = { y: 0, c: c.clone(), q: qP.clone() };
+    for (let i = 4; i <= 22; i++) {
+      const y = (i - 3) * .03;
+      c.add(V(0, .03, 0).applyQuaternion(qAt(y - .015)));
+      rows[i] = { y, c: c.clone(), q: qAt(y) };
+    }
+    c = P.clone();
+    for (let i = 2; i >= 0; i--) { c.add(V(0, -.03, 0).applyQuaternion(qP)); rows[i] = { y: (i - 3) * .03, c: c.clone(), q: qP.clone() }; }
+    return rows;
+  }
+
+  function solve(p) {
+    const B = BODY, J = { err: 0 };
+    J.P = vec(p.P); J.qP = p.qP ? p.qP.clone() : Q(...(p.rP || [0, 0, 0]));
+    J.qC = J.qP.clone().multiply(Q(...(p.sp || [0, 0, 0])));
+    J.rows = spine(J.P, J.qP, J.qC);
+    const shC = J.rows[19].c;
+    J.neck = J.rows[21].c.clone();
+    J.qH = J.qC.clone().multiply(Q(...(p.nk || [0, 0, 0])));
+    J.head = J.neck.clone().add(V(0, .15, .018).applyQuaternion(J.qH));
+
+    for (const s of ['W', 'F']) {
+      const sx = s === 'W' ? -1 : 1;
+      /* jambe */
+      const L = p['leg' + s], hip = J.P.clone().add(V(sx * B.hw, 0, 0).applyQuaternion(J.qP));
+      let knee, ank, qF, fT, fS, toeP = null;
+      if (L.flex !== undefined) {
+        const qT = J.qP.clone().multiply(Q(0, 0, (L.abd || 0) * sx)).multiply(Q(-L.flex));
+        const qS = qT.clone().multiply(Q(L.kn || 0));
+        knee = hip.clone().add(V(0, -B.th, 0).applyQuaternion(qT));
+        ank = knee.clone().add(V(0, -B.sh, 0).applyQuaternion(qS));
+        qF = qS.clone().multiply(Q(L.an || 0));
+        fT = V(0, 0, 1).applyQuaternion(qT); fS = V(0, 0, 1).applyQuaternion(qS);
+      } else {
+        qF = L.qF ? L.qF.clone() : Q(L.pitch || 0, (L.yaw || 0) * sx);
+        const heel = V(0, B.ah, -B.bf).applyQuaternion(qF);
+        ank = L.ank ? vec(L.ank) : vec(L.b).add(heel);
+        toeP = L.b && L.pitch > 0 ? Math.min(L.pitch, Math.asin(clamp((L.b[1] - (L.gr || 0)) / .078, 0, 1)) / RAD) : null;
+        if (L.knee) { knee = vec(L.knee); fT = vec(L.front); fS = vec(L.frontS || L.front); }
+        else {
+          const pole = vec(L.pole || [0, 0, 1]), r = ik(hip, ank, B.th, B.sh, pole);
+          knee = r.mid; J.err = Math.max(J.err, r.err); ank = r.end; fT = pole; fS = pole.clone();
+        }
+      }
+      const ball = ank.clone().sub(V(0, B.ah, -B.bf).applyQuaternion(qF));
+      const qToe = toeP !== null ? Q(toeP, (L.yaw || 0) * sx) : qF.clone();
+      Object.assign(J, {
+        ['hip' + s]: hip, ['knee' + s]: knee, ['ank' + s]: ank, ['ball' + s]: ball, ['qF' + s]: qF, ['qToe' + s]: qToe,
+        ['fT' + s]: fT, ['fS' + s]: fS,
+        ['toe' + s]: ball.clone().add(V(-sx * .008, .03, .062).applyQuaternion(qToe)),
+        ['heel' + s]: ball.clone().add(V(0, 0, -.18).applyQuaternion(qF)),
+        ['tip' + s]: ball.clone().add(V(0, 0, .075).applyQuaternion(qToe)),
+      });
+      /* bras */
+      const A = p['arm' + s], sh = shC.clone().add(V(sx * B.sw, 0, 0).applyQuaternion(J.qC));
+      let el, wr;
+      if (A.el) { el = vec(A.el); wr = vec(A.h); J.armErr = Math.abs(sh.distanceTo(el) - B.ua); }
+      else if (A.flex !== undefined) {
+        const qU = J.qC.clone().multiply(Q(0, 0, (A.abd || 0) * sx)).multiply(Q(-A.flex));
+        const qA = qU.clone().multiply(Q(-(A.elb || 0)));
+        el = sh.clone().add(V(0, -B.ua, 0).applyQuaternion(qU));
+        wr = el.clone().add(V(0, -B.fa, 0).applyQuaternion(qA));
+      } else {
+        const tg = A.rel ? sh.clone().add(vec(A.rel)) : A.chest ? shC.clone().add(vec(A.chest).applyQuaternion(J.qC)) : vec(A.h);
+        const r = ik(sh, tg, B.ua, B.fa, vec(A.pole || [sx * .3, 0, -1]));
+        el = r.mid; wr = r.end; J.err = Math.max(J.err, A.rel ? 0 : r.err);
+      }
+      const hd = A.hd ? vec(A.hd).normalize() : wr.clone().sub(el).normalize();
+      Object.assign(J, { ['sh' + s]: sh, ['el' + s]: el, ['wr' + s]: wr, ['hd' + s]: hd, ['grip' + s]: wr.clone().addScaledVector(hd, .065) });
+    }
+    return J;
+  }
+  return { V, Q, basis, solve };
+}
+
+/* =====================================================================
+   2. LES MOUVEMENTS (poses par images clés)
+   ===================================================================== */
+function makeMoves(T, rig) {
+  const { V, Q, basis, solve } = rig, B = BODY;
+  const M = {};
+  const mid = (a, b) => a.clone().add(b).multiplyScalar(.5);
+
+  /* ---------- 1. Star plank sur genou ---------- */
+  {
+    const OPEN = 7 * RAD, K = V(.30, .06, 0), elY = .045, shFor = th => {
+      const s = Math.sin(th + OPEN), c = Math.cos(th + OPEN);
+      return K.clone().add(V(-Math.cos(th) * B.th, Math.sin(th) * B.th, 0)).add(V(-c * .48, s * .48, 0)).add(V(s, c, 0).multiplyScalar(-(B.sw - B.hw)));
+    };
+    let a = .1, b = 1; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; shFor(m).y < elY + B.ua ? a = m : b = m; }
+    const thTop = a, S = shFor(thTop), E = V(S.x, elY, 0), hipTop = K.y + B.th * Math.sin(thTop);
+    M.plank = {
+      T: 11, hold: 5.2, cam: { c: [-.02, .56, 0], r: 3.95, el: 13, prof: 90 },
+      say: [[0, 'En place : genou et avant-bras au sol'], [1, 'Monte le bassin, ouvre la jambe du haut'], [3.4, 'Tiens la position, respire'], [8.2, 'Redescends en contrôle']],
+      pose(t) {
+        const u = tr(t, [[.9, 0], [3.2, 1], [8.2, 1], [10.4, 0]]), ul = tr(t, [[1.4, 0], [3.6, 1], [8, 1], [9.9, 0]]);
+        const hy = lerp(.135, hipTop, u), ph = Math.asin((hy - K.y) / B.th);
+        const hip = V(K.x - B.th * Math.cos(ph), hy, 0), thP = lerp(17 * RAD, thTop + OPEN, u);
+        const qP = Q(0, 0, 90 - thP / RAD), P = hip.clone().add(V(B.hw, 0, 0).applyQuaternion(qP));
+        const cs = Math.cos(thP), sn = Math.sin(thP);
+        const hipF = P.clone().add(V(B.hw, 0, 0).applyQuaternion(qP));
+        const low = Math.asin(clamp((.062 - hipF.y) / (B.th + B.sh), -1, 1)), al = lerp(low, 6 * RAD, ul);
+        const d = V(Math.cos(al), Math.sin(al), 0), L = B.th + B.sh - .002;
+        const g = lerp(-24, 90, ul) * RAD;
+        const base = {
+          P, qP, nk: [0, 0, 0],
+          legW: { knee: K, ank: [K.x + .02, .052, -.4195], front: [cs, -sn, .2], frontS: [1, 0, 0], qF: basis(V(.25, 0, 1), V(1, 0, -.55)) },
+          legF: { ank: hipF.clone().addScaledVector(d, L), qF: basis(d.clone().negate(), V(0, 0, 1)), pole: [0, 0, 1] },
+          armW: { el: E, h: E.clone().add(V(.02, -.003, B.fa)), hd: [.05, -.03, 1] },
+          armF: { rel: V(Math.cos(g), Math.sin(g), 0).multiplyScalar(.548), pole: [0, .2, -1] },
+        };
+        let lo = -45, hi = 35;
+        for (let i = 0; i < 18; i++) {
+          const m = (lo + hi) / 2; base.sp = [0, 0, m];
+          solve(base).shW.y < E.y + Math.sqrt(Math.max(0, B.ua ** 2 - (solve(base).shW.x - E.x) ** 2)) ? hi = m : lo = m;
+        }
+        return base;
+      },
+      lines: J => [['ok', J.shW, J.hipW], ['ok', J.hipW, J.kneeW]],
+      arrows: (t, J) => [
+        [J.P.clone().add(V(0, .0, .2)), V(0, 1, 0), .26, win(t, .9, 3.4)],
+        [J.ankF.clone().add(V(.02, .09, 0)), V(0, 1, 0), .24, win(t, 1.4, 3.8)],
+        [J.ballF.clone().add(V(0, 0, .1)), V(0, 0, 1), .2, win(t, 3.9, 8)],
+        [J.P.clone().add(V(0, .1, .2)), V(0, -1, 0), .24, win(t, 8.3, 10.4)],
+      ],
+    };
+  }
+
+  /* ---------- 2. Fente arrière vers avant ---------- */
+  M.lunge = {
+    T: 9.8, cam: { c: [0, .80, .02], follow: .62, r: 4.75, el: 9, prof: -90 },
+    say: [[0, 'Debout, bassin horizontal'], [.4, 'Recule la jambe'], [1.6, 'Descends : le genou arrière frôle le sol'], [3.5, 'Remonte et passe devant, sans poser le pied'], [6.1, 'Descends en fente avant, tibia vertical'], [8, 'Repousse le sol, retour debout']],
+    pose(t) {
+      const y = tr(t, [[.3, .905], [1.6, .72, 1], [3.0, .488], [3.4, .488], [5.0, .88], [6.25, .70, 1], [7.6, .488], [8.0, .488], [9.5, .905]]);
+      const z = tr(t, [[.3, 0], [1.6, -.30, 1], [3.0, -.39], [3.4, -.39], [5.0, .06, 1], [6.25, .455, 1], [7.6, .609], [8.0, .609], [9.5, 0]]);
+      const mz = tr(t, [[.4, .125], [1.65, -.88], [3.65, -.88], [4.95, .15, 1], [6.25, 1.115], [8.35, 1.115], [9.5, .125]]);
+      const my = tr(t, [[.4, 0], [1.0, .06], [1.65, 0], [3.65, 0], [4.4, .10, 1], [5.2, .13], [6.25, .034], [6.5, 0], [8.3, 0], [8.95, .07], [9.5, 0]]);
+      const mp = tr(t, [[.4, 0], [1.65, 48], [3.0, 60], [3.4, 60], [4.6, 22, 1], [6.25, -9], [6.5, 0], [8.2, 0], [8.7, 14], [9.5, 0]]);
+      const wp = tr(t, [[5.0, 0], [6.3, 34, 1], [7.6, 60], [8.0, 60], [9.3, 0]]);
+      const lean = tr(t, [[.3, 1], [3.0, 7], [3.4, 7], [5, 3], [7.6, 4], [8, 4], [9.5, 1]]);
+      const sh = tr(t, [[.4, 0], [1.3, -.022], [3, 0], [3.5, 0], [4.9, -.03], [6.2, 0], [8.2, 0], [8.9, -.02], [9.5, 0]]);
+      return {
+        P: [sh, y, z], rP: [lean, 0, 0], sp: [0, 0, 0], nk: [-lean, 0, 0],
+        legW: { b: [-.095, 0, .125], pitch: wp }, legF: { b: [.095, my, mz], pitch: mp },
+        armW: { rel: [-.06, -.544, .01] }, armF: { rel: [.06, -.544, .01] },
+      };
+    },
+    bells: { W: 'z', F: 'z' },
+    lines: (J, t) => [['ok', J.kneeW, J.toeW], ...(t > 6.1 && t < 8.4 ? [['ok', J.kneeF, J.toeF]] : []), ['lvl', J.hipW, J.hipF]],
+    arrows: (t, J) => [
+      [J.ankF.clone().add(V(.16, .12, 0)), V(0, 0, -1), .34, win(t, .4, 1.6)],
+      [J.P.clone().add(V(.38, .2, 0)), V(0, -1, 0), .32, win(t, 1.6, 3.1)],
+      [J.ankF.clone().add(V(.16, .12, 0)), V(0, 0, 1), .36, win(t, 3.6, 6.1)],
+      [J.P.clone().add(V(.38, .2, 0)), V(0, -1, 0), .32, win(t, 6.1, 7.7)],
+      [J.ankF.clone().add(V(.16, .2, 0)), V(0, .25, -1), .34, win(t, 8.1, 9.5)],
+    ],
+  };
+
+  /* ---------- 3. RDL une jambe ---------- */
+  M.rdl = {
+    T: 7, cam: { c: [0, .84, -.05], r: 4.75, el: 9, prof: -90 },
+    say: [[0, 'Debout sur une jambe, genou souple'], [.6, 'Penche le buste, pousse la hanche en arrière'], [3.6, "Étire l'arrière de la cuisse, bassin à plat"], [4.1, 'Remonte en serrant le fessier']],
+    pose(t) {
+      const u = tr(t, [[.6, 0], [3.6, 1], [4.1, 1], [6.2, 0]]);
+      const al = lerp(3, 79, u), lean = lerp(2.5, -7.5, u) * RAD, d = lerp(.841, .8385, u);
+      const y = B.ah + d * Math.cos(lean), z = d * Math.sin(lean);
+      return {
+        P: [.04, y, z], rP: [al, 0, 0], sp: [0, 0, 0], nk: [lerp(-2, -14, u), 0, 0],
+        legW: { b: [-.03, 0, .125], pitch: 0, pole: [-.02, 0, 1] },
+        legF: { flex: lerp(8, 0, u), kn: lerp(38, 4, u), an: lerp(-22, -4, u) },
+        armF: { rel: [lerp(0, -.15, u), lerp(-.538, -.50, u), lerp(.075, -.158, u)], pole: [1, 0, -.4], hd: [0, -1, .02] },
+        armW: { rel: [lerp(-.07, -.2, u), lerp(-.54, -.5, u), lerp(.02, -.02, u)] },
+      };
+    },
+    bells: { F: 'x' },
+    lines: J => [['ok', J.kneeW, J.toeW], ['lvl', J.hipW, J.hipF]],
+    arrows: (t, J) => [
+      [J.P.clone().add(V(-.02, .2, -.14)), V(0, 0, -1), .3, win(t, .6, 3.5)],
+      [J.gripF.clone().add(V(.2, .06, 0)), V(0, -1, 0), .26, win(t, .6, 3.5)],
+      [J.shF.clone().add(V(.18, .06, .05)), V(0, 1, -.25), .32, win(t, 4.1, 6.1)],
+    ],
+  };
+
+  /* ---------- 4. Squat une jambe sur chaise ---------- */
+  M.squat = {
+    T: 6.6, cam: { c: [0, .80, -.05], r: 4.5, el: 10, prof: -90 },
+    say: [[0, 'Debout sur une jambe, chaise derrière toi'], [.6, 'Descends en 3 secondes, hanches en arrière'], [3.6, "Effleure la chaise, ne t'assois pas"], [3.9, 'Remonte en poussant dans le milieu du pied']],
+    pose(t) {
+      const u = tr(t, [[.6, 0], [3.6, 1], [3.9, 1], [5.9, 0]]);
+      return {
+        P: [.035, lerp(.908, .562, u), lerp(0, -.236, smooth(u) * .35 + u * .65)], rP: [lerp(3, 27, u), 0, 0], sp: [lerp(0, 7, u), 0, 0], nk: [lerp(-2, -20, u), 0, 0],
+        legW: { b: [-.04, 0, .125], pitch: 0, pole: [-.03, 0, 1] },
+        legF: { ank: [lerp(.13, .13, u), lerp(.16, .17, u), lerp(.24, .44, u)], qF: Q(lerp(-6, -14, u)), pole: [.04, .25, 1] },
+        armW: { chest: [-.06, -.15, .165], pole: [-.6, -1, -.1], hd: [.62, .6, .2] },
+        armF: { chest: [.06, -.15, .165], pole: [.6, -1, -.1], hd: [-.62, .6, .2] },
+      };
+    },
+    bells: { chest: true },
+    lines: J => [['ok', J.kneeW, J.toeW], ['lvl', J.hipW, J.hipF]],
+    arrows: (t, J) => [
+      [J.P.clone().add(V(.36, .22, 0)), V(0, -1, -.25), .34, win(t, .6, 3.6)],
+      [J.P.clone().add(V(.36, 0, 0)), V(0, 1, .2), .34, win(t, 3.9, 5.9)],
+    ],
+  };
+
+  /* ---------- 5. Hip thrust une jambe ---------- */
+  M.thrust = {
+    T: 6.2, cam: { c: [0, .42, .28], r: 4.1, el: 15, prof: -90 },
+    say: [[0, 'Omoplates sur le bord, un pied au sol'], [.6, 'Pousse dans le talon, monte le bassin'], [2.2, 'Pause 1 s, serre le fessier, tibia vertical'], [3.3, 'Redescends lentement']],
+    pose(t) {
+      const u = tr(t, [[.6, 0], [2.2, 1], [3.3, 1], [5.7, 0]]), de = lerp(45, 0, u), r = de * RAD;
+      const edge = V(0, .40, 0), n = V(0, Math.cos(r), Math.sin(r)), d = V(0, -Math.sin(r), Math.cos(r));
+      const P = edge.addScaledVector(n, .116).addScaledVector(d, .35);
+      return {
+        P, rP: [-(90 - de), 0, 0], sp: [0, 0, 0], nk: [lerp(16, 42, u), 0, 0],
+        legW: { b: [-.095, 0, .35 + B.th + .012 + B.bf], pitch: 0, pole: [0, 1, .15] },
+        legF: { flex: lerp(97, 112, u), kn: 106, an: -4 },
+        armW: { h: [-.66, .447, -.10], pole: [0, -.15, -1], hd: [-1, 0, .25] },
+        armF: { h: [.66, .447, -.10], pole: [0, -.15, -1], hd: [1, 0, .25] },
+      };
+    },
+    lines: J => [['ok', J.kneeW, J.toeW], ['lvl', J.hipW, J.hipF]],
+    arrows: (t, J) => [
+      [J.P.clone().add(V(.3, -.12, 0)), V(0, 1, 0), .34, win(t, .6, 2.6)],
+      [J.heelW.clone().add(V(-.16, .26, .02)), V(0, -1, 0), .22, win(t, .6, 2.6)],
+      [J.P.clone().add(V(.3, .22, 0)), V(0, -1, 0), .32, win(t, 3.4, 5.6)],
+    ],
+  };
+
+  /* ---------- 6. Montées de talon ---------- */
+  M.calf = {
+    T: 6, cam: { c: [.08, .98, 0], r: 4.7, el: 8, prof: -90 },
+    say: [[0, 'Talon sous le niveau de la marche'], [.4, 'Monte le plus haut possible'], [1.9, 'Pause 1 s, appui gros orteil et 2e orteil'], [2.9, 'Descends en 2 à 3 s, sans rebond']],
+    pose(t) {
+      const pi = tr(t, [[.4, -19], [1.9, 40], [2.9, 40], [5.6, -19]]), a = pi * RAD;
+      const ay = .18 + B.ah * Math.cos(a) + B.bf * Math.sin(a), az = -B.bf * Math.cos(a) + B.ah * Math.sin(a);
+      const pz = -.045, y = ay + Math.sqrt(.8492 ** 2 - (pz - az) ** 2);
+      return {
+        P: [.045, y, pz], rP: [1, 0, 0], sp: [0, 0, 0], nk: [0, 0, 0],
+        legW: { b: [-.035, .18, 0], gr: .18, pitch: pi, pole: [0, 0, 1] },
+        legF: { flex: 14, kn: 72, an: 12 },
+        armF: { h: [.485, 1.30, .17], pole: [.35, -1, -.4], hd: [0, 1, .12] },
+        armW: { rel: [-.055, -.545, .01] },
+      };
+    },
+    bells: { W: 'z' },
+    lines: J => [['ok', J.kneeW, J.toeW], ['lvl', J.hipW, J.hipF]],
+    arrows: (t, J) => [
+      [J.heelW.clone().add(V(-.17, .02, 0)), V(0, 1, 0), .28, win(t, .4, 2.1)],
+      [J.heelW.clone().add(V(-.17, .16, 0)), V(0, -1, 0), .28, win(t, 2.9, 5.5)],
+    ],
+  };
+
+  /* ---------- Gammes : montées de genoux ---------- */
+  {
+    const T0 = 1.7;
+    const leg = ph => {
+      const z = cyc(ph, [[0, .075], [.2, -.045], [.42, -.19], [.56, -.30], [.70, -.02], [.84, .45], [.92, .40]]);
+      const y = ph % 1 <= .42 ? 0 : Math.max(0, cyc(ph, [[0, 0], [.21, 0], [.42, 0], [.56, .24], [.70, .38], [.84, .43], [.92, .24]]));
+      const pitch = cyc(ph, [[0, 10], [.2, 12], [.42, 44], [.56, 72], [.70, 36], [.84, 2], [.92, 0]]);
+      return { b: [0, y, z], pitch, pole: [0, .15, 1] };
+    };
+    M.knees = {
+      T: T0, travel: .62 / T0, cam: { c: [0, .90, .05], r: 4.7, el: 7, prof: -90 },
+      say: [[0, "Genoux à hauteur de hanche, avant du pied, bras actifs"]],
+      pose(t) {
+        const p = t / T0, L1 = leg(p), L2 = leg(p + .5); L1.b[0] = -.085; L2.b[0] = .085;
+        const s = 38 * Math.cos((p - .84) * 2 * Math.PI), y = .928 - .016 * Math.cos((p - .12) * 4 * Math.PI);
+        return {
+          P: [0, y, 0], rP: [2, 0, 0], sp: [2, 0, 0], nk: [-3, 0, 0], legW: L1, legF: L2,
+          armW: { flex: -s, abd: 8, elb: 95 }, armF: { flex: s, abd: 8, elb: 95 },
+        };
+      },
+      lines: (J, t) => [t / T0 < .43 ? ['ok', J.kneeW, J.toeW] : ['ok', J.kneeF, J.toeF], ['lvl', J.hipW, J.hipF]],
+      arrows: (t, J) => { const p = t / T0; return [
+        [J.kneeW.clone().add(V(-.16, -.08, .02)), V(0, 1, 0), .24, win(p, .6, .9, .08)],
+        [J.kneeF.clone().add(V(.16, -.08, .02)), V(0, 1, 0), .24, win((p + .5) % 1, .6, .9, .08)]]; },
+    };
+  }
+
+  /* ---------- Gammes : jambes tendues ---------- */
+  {
+    const T0 = 1.8;
+    const leg = ph => ({
+      flex: cyc(ph, [[0, 11], [.2, -3], [.42, -19], [.55, -12], [.70, 15], [.84, 44], [.92, 36]]),
+      kn: cyc(ph, [[0, 4], [.2, 3], [.42, 4], [.55, 20], [.70, 16], [.84, 3], [.92, 3]]),
+      an: cyc(ph, [[0, 14], [.2, 10], [.42, 20], [.55, 2], [.70, -10], [.84, -8], [.92, 0]]),
+    });
+    const low = J => s => Math.min(J['tip' + s].y, J['heel' + s].y, J['ball' + s].y);
+    M.straight = {
+      T: T0, travel: .86 / T0, cam: { c: [0, .90, .05], r: 4.8, el: 7, prof: -90 },
+      say: [[0, 'Jambes tendues, griffe le sol sous la hanche']],
+      pose(t) {
+        const p = t / T0, s = 34 * Math.cos((p - .84) * 2 * Math.PI);
+        const o = { P: [0, 1, 0], rP: [-1, 0, 0], sp: [2, 0, 0], nk: [0, 0, 0], legW: leg(p), legF: leg(p + .5),
+          armW: { flex: -s, abd: 8, elb: 80 }, armF: { flex: s, abd: 8, elb: 80 } };
+        const J = solve(o), a = -low(J)('W'), b = -low(J)('F'), k = .02;
+        o.P[1] = 1 + k * Math.log(Math.exp(a / k) + Math.exp(b / k)) + .003;
+        return o;
+      },
+      lines: J => [['lvl', J.hipW, J.hipF]],
+      arrows: (t, J) => { const p = t / T0; return [
+        [J.ankW.clone().add(V(-.14, .05, 0)), V(0, -.55, -1), .3, win(p, .82, .99, .06)],
+        [J.ankF.clone().add(V(.14, .05, 0)), V(0, -.55, -1), .3, win((p + .5) % 1, .82, .99, .06)]]; },
+    };
+  }
+
+  /* ---------- Gammes : corde à sauter ---------- */
+  {
+    const T0 = 1.25;
+    M.rope = {
+      T: T0, cam: { c: [0, .98, 0], r: 5.3, el: 7, prof: -90 },
+      say: [[0, "Petits sauts sur l'avant du pied, genoux souples"]],
+      pose(t) {
+        const p = t / T0, u = clamp((p - .45) / .55, 0, 1), h = .085 * 4 * u * (1 - u);
+        const pitch = cyc(p, [[0, 13], [.2, 7], [.45, 30], [.72, 18]]), a = pitch * RAD;
+        const ext = cyc(p, [[0, .836], [.2, .795], [.45, .8465], [.72, .832]]);
+        const ay = h + B.ah * Math.cos(a) + B.bf * Math.sin(a), az = .10 - B.bf * Math.cos(a) + B.ah * Math.sin(a);
+        const y = ay + Math.sqrt(ext * ext - az * az), w = (p - .725) * 2 * Math.PI;
+        const hand = s => [s * .37, y + .06 + .018 * Math.cos(w), .13 + .018 * Math.sin(w)];
+        const L = s => ({ b: [s * .075, h, .10], pitch });
+        return { P: [0, y, 0], rP: [2, 0, 0], sp: [2, 0, 0], nk: [-2, 0, 0], legW: L(-1), legF: L(1),
+          armW: { h: hand(-1), pole: [-.25, -.2, -1], hd: [-1, -.1, .35] }, armF: { h: hand(1), pole: [.25, -.2, -1], hd: [1, -.1, .35] } };
+      },
+      rope: t => (t / T0 - .725) * 2 * Math.PI,
+      lines: J => [['ok', J.kneeW, J.toeW], ['ok', J.kneeF, J.toeF], ['lvl', J.hipW, J.hipF]],
+      arrows: () => [],
+    };
+  }
+  return M;
+}
+
+/* =====================================================================
+   3. SCÈNE : maillages, matériel, repères, caméra
+   ===================================================================== */
+function createStage(T, host) {
+  const rig = makeRig(T), { V, Q, basis, solve } = rig, moves = makeMoves(T, rig), B = BODY;
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1.4, .1, 40);
+  scene.add(new T.HemisphereLight(0xdfeaf6, 0x39424d, 1.7));
+  const sun = new T.DirectionalLight(0xffffff, 2.3); sun.position.set(1.8, 4.2, 2.8); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -1.6, near: .5, far: 10 });
+  sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; sun.shadow.radius = 5; scene.add(sun);
+  const rim = new T.DirectionalLight(0xa9c8ff, 1.1); rim.position.set(-2.5, 2.2, -3); scene.add(rim);
+
+  /* sol */
+  const floor = new T.Mesh(new T.CircleGeometry(2.3, 72), new T.MeshStandardMaterial({ color: 0x33414f, roughness: .95 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const ring = new T.Mesh(new T.RingGeometry(2.27, 2.3, 96), new T.MeshBasicMaterial({ color: 0x6f8294 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .001; scene.add(ring);
+
+  const root = new T.Group(); scene.add(root); // retourné en miroir pour le côté gauche
+  const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .72, ...o });
+  const C = { skin: 0xd8a883, work: 0xffb52e, shirt: 0x4d86b8, shorts: 0x5a6b88, shoe: 0xf0f3f6, sole: 0xaab6c2, hair: 0x3a2c25, metal: 0xb9c3cd, plate: 0x20262d, wood: 0xb58a5e, cloth: 0x77879a };
+  const m = Object.fromEntries(Object.entries(C).map(([k, c]) => [k, mat(c)]));
+  const body = new T.Group(); root.add(body);
+  const mesh = (g, material, parent = body) => { const o = new T.Mesh(g, material); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
+  const ball = (r, material, parent) => mesh(new T.SphereGeometry(r, 24, 18), material, parent);
+
+  /* membre : cylindre galbé le long de -y, longueur 1 (mise à l'échelle à la pose) */
+  function limb(radii, material, bulge = 0) {
+    const pts = [], N = 26, at = t => {
+      let i = 0; while (i < radii.length - 2 && t > radii[i + 1][0]) i++;
+      return lerp(radii[i][1], radii[i + 1][1], smooth((t - radii[i][0]) / (radii[i + 1][0] - radii[i][0])));
+    };
+    for (let i = N; i >= 0; i--) { const t = i / N * radii[radii.length - 1][0]; pts.push(new T.Vector2(at(t), -t)); }
+    const g = new T.LatheGeometry(pts, 24), p = g.attributes.position;
+    if (bulge) for (let i = 0; i < p.count; i++) { const t = -p.getY(i); p.setZ(i, p.getZ(i) + bulge * Math.exp(-(((t - .3) / .2) ** 2))); }
+    g.computeVertexNormals();
+    material.side = T.DoubleSide;
+    return mesh(g, material);
+  }
+  function setBone(o, a, b, front) {
+    const d = b.clone().sub(a); o.position.copy(a); o.scale.y = d.length(); o.quaternion.copy(basis(d.negate(), front));
+  }
+
+  const parts = {};
+  for (const s of ['W', 'F']) {
+    const leg = s === 'W' ? mat(C.work) : mat(C.skin); parts['mat' + s] = leg;
+    parts['thigh' + s] = limb([[0, .083], [.3, .083], [.62, .066], [.92, .052], [1, .05]], leg);
+    parts['short' + s] = limb([[0, .094], [.2, .095], [.5, .083]], m.shorts);
+    parts['hipb' + s] = ball(.094, m.shorts);
+    parts['kneeb' + s] = ball(.0535, leg);
+    parts['shin' + s] = limb([[0, .05], [.1, .049], [.3, .056], [.55, .046], [.82, .035], [1, .034]], leg, -.014);
+    parts['ankb' + s] = ball(.037, leg);
+    /* chaussure : arrière + orteils articulés */
+    const f = new T.Group(), t = new T.Group(); body.add(f, t);
+    const cyl = (sx, h, sz, y, z, mt, par) => { const o = mesh(new T.CylinderGeometry(1, 1, 1, 28), mt, par); o.scale.set(sx, h, sz); o.position.set(0, y, z); return o; };
+    cyl(.043, .02, .1, .01, -.083, m.sole, f); cyl(.043, .018, .075, .009, .002, m.sole, t);
+    const up = ball(1, m.shoe, f); up.scale.set(.041, .038, .1); up.position.set(0, .048, -.08);
+    const cuff = ball(1, m.shoe, f); cuff.scale.set(.041, .045, .052); cuff.position.set(0, .066, -.128);
+    const toe = ball(1, m.shoe, t); toe.scale.set(.041, .03, .072); toe.position.set(0, .034, .002);
+    parts['foot' + s] = f; parts['toe' + s] = t;
+    /* bras */
+    parts['uarm' + s] = limb([[0, .046], [.35, .044], [.8, .036], [1, .035]], m.skin);
+    parts['sleeve' + s] = limb([[0, .056], [.25, .055], [.48, .05]], m.shirt);
+    parts['delt' + s] = ball(.059, m.shirt);
+    parts['elb' + s] = ball(.0355, m.skin);
+    parts['farm' + s] = limb([[0, .035], [.25, .038], [.7, .029], [1, .025]], m.skin);
+    const h = new T.Group(); body.add(h);
+    const palm = ball(1, m.skin, h); palm.scale.set(.02, .05, .036); palm.position.y = -.05;
+    const fing = ball(1, m.skin, h); fing.scale.set(.015, .05, .031); fing.position.y = -.11;
+    const fist = ball(1, m.skin, h); fist.scale.set(.037, .043, .042); fist.position.y = -.062;
+    parts['hand' + s] = h; h.userData = { palm, fing, fist };
+  }
+  /* tronc : surface continue par anneaux le long de la colonne */
+  const RING = [[-.09, .07, .055, -.012], [-.06, .122, .098, -.014], [-.03, .148, .118, -.016], [0, .158, .121, -.012], [.03, .157, .114, -.006], [.06, .152, .106, 0], [.09, .146, .101, .002], [.12, .141, .098, .004], [.15, .138, .097, .004], [.18, .139, .099, .003], [.21, .143, .102, .002], [.24, .148, .106, .002], [.27, .154, .111, .002], [.30, .160, .115, .002], [.33, .165, .118, .002], [.36, .169, .118, .001], [.39, .172, .116, -.001], [.42, .178, .110, -.004], [.45, .183, .101, -.008], [.48, .176, .087, -.01], [.51, .132, .070, -.01], [.54, .076, .058, -.008], [.57, .052, .050, -.004]];
+  const SEG = 32, tp = new Float32Array(RING.length * (SEG + 1) * 3), tc = new Float32Array(tp.length), ti = [];
+  const cShirt = new T.Color(C.shirt), cShort = new T.Color(C.shorts), cSkin = new T.Color(C.skin);
+  RING.forEach((r, i) => { for (let j = 0; j <= SEG; j++) {
+    const c = r[0] < .055 ? cShort : r[0] > .53 ? cSkin : cShirt; tc.set([c.r, c.g, c.b], (i * (SEG + 1) + j) * 3);
+    if (i && j < SEG) { const a = (i - 1) * (SEG + 1) + j, b = a + SEG + 1; ti.push(a, a + 1, b, b, a + 1, b + 1); }
+  } });
+  const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(tp, 3)); tg.setAttribute('color', new T.BufferAttribute(tc, 3)); tg.setIndex(ti);
+  const torso = mesh(tg, new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: T.DoubleSide })); torso.frustumCulled = false;
+  /* tête */
+  const neck = mesh(new T.CylinderGeometry(.043, .05, 1, 20), m.skin), head = new T.Group(); body.add(head);
+  { const g = new T.SphereGeometry(1, 36, 28), q = g.attributes.position; // ovale affiné vers le menton
+    for (let i = 0; i < q.count; i++) { const y = q.getY(i), lo = smooth(-y * 1.1); q.setXYZ(i, q.getX(i) * .077 * (1 - .3 * lo), y * .115, q.getZ(i) * .093 * (1 - .2 * lo) + .014 * lo); }
+    g.computeVertexNormals(); mesh(g, m.skin, head).receiveShadow = false;
+    const hair = mesh(new T.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * .47), m.hair, head); hair.scale.set(.083, .118, .102); hair.position.set(0, .012, -.006); hair.rotation.x = -.2;
+    const nose = mesh(new T.ConeGeometry(.013, .034, 12), m.skin, head); nose.position.set(0, -.012, .098); nose.rotation.x = -.35;
+    for (const s of [-1, 1]) { const eye = ball(.0085, m.hair, head); eye.position.set(s * .03, .016, .086); const ear = ball(1, m.skin, head); ear.scale.set(.012, .026, .017); ear.position.set(s * .077, -.004, -.004); } }
+
+  /* matériel */
+  const RB = (w, h, d, material, x, y, z, par) => { const o = mesh(new T.BoxGeometry(w, h, d), material, par); o.position.set(x, y, z); return o; };
+  const prop = {}; for (const k of ['squat', 'thrust', 'calf', 'plank']) { prop[k] = new T.Group(); root.add(prop[k]); }
+  { const g = prop.squat, z0 = -.19, D = .42; // chaise, assise à 44 cm
+    RB(.44, .035, D, m.wood, 0, .4225, z0 - D / 2, g);
+    for (const x of [-.19, .19]) { RB(.035, .405, .035, m.wood, x, .2025, z0 - .03, g); RB(.035, .88, .035, m.wood, x, .44, z0 - D + .02, g); }
+    RB(.36, .10, .02, m.wood, 0, .80, z0 - D + .02, g); RB(.36, .06, .02, m.wood, 0, .62, z0 - D + .02, g); }
+  { const g = prop.thrust; // banc / canapé, 40 cm
+    RB(1.72, .14, .46, m.cloth, 0, .325, -.245, g); const e = mesh(new T.CylinderGeometry(.07, .07, 1.72, 20), m.cloth, g); e.rotation.z = Math.PI / 2; e.scale.z = .5; e.position.set(0, .325, -.02);
+    RB(1.66, .2, .40, m.shorts, 0, .155, -.26, g); for (const x of [-.78, .78]) for (const z of [-.42, -.1]) RB(.05, .06, .05, m.plate, x, .03, z, g); }
+  { const g = prop.calf; RB(.74, .18, .34, m.wood, 0, .09, .158, g);
+    const w = new T.Mesh(new T.BoxGeometry(.03, 1.95, 1.05), new T.MeshStandardMaterial({ color: 0x9fb4c8, transparent: true, opacity: .2, depthWrite: false })); w.position.set(.522, .975, .12); g.add(w);
+    const ed = new T.LineSegments(new T.EdgesGeometry(w.geometry), new T.LineBasicMaterial({ color: 0x9fb4c8, transparent: true, opacity: .55 })); ed.position.copy(w.position); g.add(ed); }
+  { const mt = new T.Mesh(new T.BoxGeometry(2.15, .008, .95), mat(0x3f5a63)); mt.position.set(-.02, .002, .02); mt.receiveShadow = true; prop.plank.add(mt); }
+  function bell() { const g = new T.Group(); root.add(g); const h = mesh(new T.CylinderGeometry(.013, .013, .15, 14), m.metal, g); h.rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { const a = mesh(new T.CylinderGeometry(.056, .056, .055, 6), m.plate, g); a.rotation.x = Math.PI / 2; a.position.z = s * .088; const b = mesh(new T.CylinderGeometry(.03, .03, .006, 20), m.metal, g); b.rotation.x = Math.PI / 2; b.position.z = s * .118; } return g; }
+  const bells = { W: bell(), F: bell() };
+  const lanes = new T.Group(); root.add(lanes);
+  for (let i = 0; i < 9; i++) { const o = new T.Mesh(new T.BoxGeometry(1.0, .004, .035), new T.MeshBasicMaterial({ color: 0x8ba0b3, transparent: true })); lanes.add(o); }
+  const ropeN = 44, rope = []; for (let i = 0; i < ropeN; i++) { const o = mesh(new T.CylinderGeometry(.009, .009, 1, 8), m.work, root); rope.push(o); }
+  const handles = ['W', 'F'].map(() => mesh(new T.CylinderGeometry(.014, .014, .15, 12), m.plate, root));
+
+  /* repères superposés */
+  const COL = { ok: 0x3df08a, lvl: 0x5cd6ff, ref: 0xffffff };
+  const over = (c, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false });
+  const lines = []; for (let i = 0; i < 5; i++) { const o = new T.Mesh(new T.CylinderGeometry(.0095, .0095, 1, 10), over(COL.ok)); o.renderOrder = 10; root.add(o); lines.push(o); }
+  const dots = []; for (let i = 0; i < 6; i++) { const o = new T.Mesh(new T.SphereGeometry(.022, 16, 12), over(COL.ok)); o.renderOrder = 11; root.add(o); dots.push(o); }
+  const ref = new T.Mesh(new T.CylinderGeometry(.0035, .0035, 1, 8), over(COL.ref, .55)); ref.renderOrder = 9; root.add(ref);
+  const arrows = []; for (let i = 0; i < 5; i++) { const g = new T.Group(), mt = over(0xffffff);
+    const a = new T.Mesh(new T.CylinderGeometry(.014, .014, 1, 12), mt), b = new T.Mesh(new T.ConeGeometry(.045, .1, 20), mt); a.renderOrder = b.renderOrder = 12; g.add(a, b); g.userData = { a, b, mt }; root.add(g); arrows.push(g); }
+  const UP = V(0, 1, 0);
+  const span = (o, a, b) => { const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.scale.y = l; o.quaternion.setFromUnitVectors(UP, d.normalize()); };
+
+  let cur = 'rdl', t = 0, loaded = true, hold = false, last = 0, capCb = null, lastCap = '', J = null, clock = 0;
+  const camS = { mode: 'orbit', az: -40, el: 10, tAz: -40, tEl: 10, r: 4.5, c: V(0, .8, 0), first: true };
+
+  function apply(time) {
+    const mv = moves[cur]; J = solve(mv.pose(time));
+    for (const s of ['W', 'F']) {
+      const g = k => J[k + s], p = k => parts[k + s];
+      setBone(p('thigh'), g('hip'), g('knee'), g('fT')); setBone(p('short'), g('hip'), g('knee'), g('fT'));
+      setBone(p('shin'), g('knee'), g('ank'), g('fS'));
+      p('hipb').position.copy(g('hip')); p('kneeb').position.copy(g('knee')); p('ankb').position.copy(g('ank'));
+      p('foot').position.copy(g('ball')); p('foot').quaternion.copy(g('qF')); p('toe').position.copy(g('ball')); p('toe').quaternion.copy(g('qToe'));
+      const af = J.qC ? V(0, 0, 1).applyQuaternion(J.qC) : V(0, 0, 1);
+      setBone(p('uarm'), g('sh'), g('el'), af); setBone(p('sleeve'), g('sh'), g('el'), af); setBone(p('farm'), g('el'), g('wr'), af);
+      p('delt').position.copy(g('sh')); p('elb').position.copy(g('el'));
+      p('hand').position.copy(g('wr')); p('hand').quaternion.copy(basis(g('hd').clone().negate(), af));
+      const b = mv.bells && loaded && (mv.bells[s] || mv.bells.chest), u = p('hand').userData, fist = !!b || !!mv.rope;
+      u.fist.visible = fist; u.palm.visible = u.fing.visible = !fist;
+      const single = mv.bells && loaded && mv.bells[s];
+      bells[s].visible = !!single;
+      if (single) { bells[s].position.copy(g('grip')); bells[s].quaternion.copy(single === 'x' ? Q(0, 90, 0) : Q()); }
+    }
+    if (mv.bells && mv.bells.chest && loaded) { const c = J.gripW.clone().add(J.gripF).multiplyScalar(.5); bells.W.visible = true; bells.W.position.copy(c); bells.W.quaternion.copy(J.qC).multiply(Q(90)); }
+    /* tronc */
+    let k = 0; const w = V();
+    RING.forEach((r, i) => { const row = J.rows[i]; for (let j = 0; j <= SEG; j++) {
+      const a = j / SEG * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = .86;
+      w.set(Math.sign(s) * Math.abs(s) ** e * r[1], 0, Math.sign(c) * Math.abs(c) ** e * r[2] + r[3]).applyQuaternion(row.q).add(row.c); tp[k++] = w.x; tp[k++] = w.y; tp[k++] = w.z; } });
+    tg.attributes.position.needsUpdate = true; tg.computeVertexNormals();
+    const n0 = J.rows[19].c, n1 = J.head.clone().add(V(0, -.05, -.02).applyQuaternion(J.qH)); span(neck, n0, n1);
+    head.position.copy(J.head); head.quaternion.copy(J.qH);
+    /* matériel */
+    for (const id in prop) prop[id].visible = id === cur;
+    lanes.visible = !!mv.travel;
+    if (mv.travel) lanes.children.forEach((o, i) => { const L = 3.6, z = ((i * .4 - clock * mv.travel) % L + L) % L - L / 2; o.position.set(0, .003, z); o.material.opacity = .5 * smooth((1.8 - Math.abs(z)) / .6); });
+    const hasRope = !!mv.rope; rope.forEach(o => o.visible = hasRope); handles.forEach(o => o.visible = hasRope);
+    if (hasRope) {
+      const ps = mv.rope(time), hy = (J.gripW.y + J.gripF.y) / 2, hz = (J.gripW.z + J.gripF.z) / 2, X = J.gripF.x + .08, R = hy - .016;
+      const pt = i => { const a = i / ropeN * Math.PI, r = R * Math.sin(a) ** .3; return V(-X * Math.cos(a), hy - r * Math.cos(ps), hz * (1 - Math.sin(a) ** .3) + .0 - r * Math.sin(ps) + .04 * Math.sin(a) ** .3); };
+      let a = pt(0); for (let i = 0; i < ropeN; i++) { const b = pt(i + 1); span(rope[i], a, b); a = b; }
+      handles.forEach((o, i) => { const s = i ? 'F' : 'W'; o.position.copy(J['grip' + s]); o.quaternion.setFromUnitVectors(UP, J['hd' + s].clone().setY(0).setZ(0).normalize()); });
+    }
+    /* repères */
+    lines.forEach(o => o.visible = false); dots.forEach(o => o.visible = false); ref.visible = false;
+    let li = 0, di = 0;
+    for (const [c, a, b] of mv.lines(J, time)) {
+      const o = lines[li++]; o.visible = true; o.material.color.set(COL[c]);
+      if (c === 'lvl') { const d = b.clone().sub(a).normalize(), A = a.clone().addScaledVector(d, -.17), Z = b.clone().addScaledVector(d, .17); span(o, A, Z);
+        ref.visible = true; const cy = (a.y + b.y) / 2; span(ref, V(A.x - .1, cy, (a.z + b.z) / 2), V(Z.x + .1, cy, (a.z + b.z) / 2)); }
+      else { span(o, a, b); for (const q of [a, b]) if (di < dots.length) { const e = dots[di++]; e.visible = true; e.position.copy(q); e.material.color.set(COL[c]); } }
+    }
+    arrows.forEach(o => o.visible = false);
+    mv.arrows(time, J).forEach(([p, d, l, op], i) => { const o = arrows[i]; if (op < .02) return; o.visible = true; const u = o.userData;
+      o.position.copy(p).addScaledVector(d.clone().normalize(), .05 * Math.sin(clock * 5)); o.quaternion.setFromUnitVectors(UP, d.clone().normalize());
+      u.a.scale.y = l - .08; u.a.position.y = (l - .08) / 2; u.b.position.y = l - .04; u.mt.opacity = op; });
+    /* légende du mouvement */
+    let cap = mv.say[0][1]; for (const [a, s] of mv.say) if (time >= a) cap = s;
+    if (cap !== lastCap) { lastCap = cap; capCb && capCb(cap); }
+    return J;
+  }
+
+  function placeCam(dt) {
+    const c = moves[cur].cam, k = camS.first ? 1 : 1 - Math.exp(-dt * 5);
+    if (camS.mode === 'orbit') { camS.az += dt * 30; camS.tAz = camS.az; camS.tEl = c.el; }
+    else { let d = ((camS.tAz - camS.az + 180) % 360 + 360) % 360 - 180; camS.az += d * k; }
+    camS.el += (camS.tEl - camS.el) * k;
+    const mir = root.scale.x, asp = cam.aspect, fit = Math.max(1, 1.28 / asp), r = c.r * fit;
+    camS.r += (r - camS.r) * k; camS.c.lerp(V(c.c[0] * mir, c.c[1], c.c[2] + (c.follow && J ? J.P.z * c.follow : 0)), k); camS.first = false;
+    const a = camS.az * RAD, e = camS.el * RAD;
+    cam.position.set(camS.c.x + camS.r * Math.sin(a) * Math.cos(e), camS.c.y + camS.r * Math.sin(e), camS.c.z + camS.r * Math.cos(a) * Math.cos(e));
+    cam.lookAt(camS.c);
+  }
+  function resize() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .055, w, h); cam.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(host); resize();
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (api.paused || !host.clientWidth) { last = now; return; }
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += dt;
+    const mv = moves[cur];
+    if (hold && mv.hold) { if (t < mv.hold) t = Math.min(mv.hold, t + dt); else if (t > mv.hold + .01) t = mv.hold; }
+    else t = (t + dt) % mv.T;
+    placeCam(dt); apply(t); renderer.render(scene, cam);
+  }
+
+  function view(mode) {
+    camS.mode = mode; const c = moves[cur].cam, mir = root.scale.x;
+    if (mode === 'face') camS.tAz = 0; if (mode === 'profil') camS.tAz = c.prof * mir; if (mode === 'trois') camS.tAz = (c.prof > 0 ? 38 : -42) * mir;
+    camS.tEl = c.el + (mode === 'trois' ? 3 : 0);
+  }
+  /* glisser à la souris = tourner soi-même */
+  let drag = null; const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; if (camS.mode !== 'libre' && Math.hypot(dx, dy) < 4) return; drag = [e.clientX, e.clientY];
+    if (camS.mode !== 'libre') { camS.mode = 'libre'; camS.tAz = camS.az; api.onFree && api.onFree(); } camS.az -= dx * .4; camS.tAz = camS.az; camS.tEl = clamp(camS.tEl + dy * .25, 2, 60); camS.el = camS.tEl; });
+  for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => drag = null);
+
+  const api = {
+    moves, rig, paused: false, onFree: null,
+    set(id, side = 'droite', withLoad = true) {
+      const mir = side === 'gauche' ? -1 : 1, changed = id !== cur || root.scale.x !== mir;
+      loaded = withLoad; if (!changed) return; const nu = id !== cur; cur = id; root.scale.x = mir; if (nu) { t = 0; clock = 0; }
+      parts.matW.color.set(id === 'knees' || id === 'straight' || id === 'rope' ? C.skin : C.work); lastCap = '';
+      if (camS.mode !== 'orbit' && camS.mode !== 'libre') view(camS.mode);
+    },
+    hold(v) { hold = v; }, view, get mode() { return camS.mode; },
+    onCaption(f) { capCb = f; lastCap = ''; },
+    /* contrôle qualité : fige une image précise */
+    snap(id, side, time, az, el) { api.set(id, side, true); api.paused = true; clock = time; camS.mode = 'libre'; camS.az = camS.tAz = az; const c = moves[id].cam; camS.tEl = el ?? c.el; camS.first = true; apply(time); placeCam(0); renderer.render(scene, cam); return J; },
+  };
+  api.set('plank'); requestAnimationFrame(frame);
+  return api;
+}
+
+
+/* =====================================================================
+   4. LE PROGRAMME
+   ===================================================================== */
+const masc = s => s === 'droite' ? 'droit' : s;
+const EX = {
+  plank: { name: 'Star plank sur genou', short: 'Star plank', star: true, sides: true, timed: true, val: 30, min: 5, max: 90, stepv: 5, unit: 's', target: '30 à 45 s', load: null,
+    fr: 'star plank sur genou gainage latéral', en: 'knee star plank',
+    side: s => [`Appui au sol : côté ${masc(s)}`, `Genou et avant-bras ${s === 'droite' ? 'droits' : 'gauches'} au sol`],
+    setup: ["Allonge-toi sur le côté, avant-bras au sol, coude sous l'épaule.", 'Genou du dessous au sol, plié à 90°.', "Monte le bassin, lève la jambe du dessus tendue, à hauteur de hanche ou un peu plus haut.", 'Bras du dessus tendu vers le plafond.'],
+    good: ['Bassin haut et légèrement en avant', 'Épaule, hanche et genou alignés', "Pied du dessus parallèle au sol, orteils vers l'avant", "Nuque dans l'axe"],
+    err: ['Bassin qui tombe ou part en arrière', "Buste qui bascule vers l'avant", "Jambe du dessus qui part vers l'avant"], legend: 'Épaule, hanche, genou alignés' },
+  lunge: { name: 'Fentes arrière vers avant', short: 'Fentes', star: true, sides: true, val: 10, unit: 'reps', target: '10 par jambe', load: 10, loadLbl: 'Charge par haltère (kg)', loadHint: '2 × 10 à 14 kg si possible', two: true,
+    fr: 'fente arrière vers fente avant même jambe', en: 'reverse lunge to forward lunge',
+    side: (s, o) => [`Jambe d'appui : ${s}`, `La jambe ${o} recule puis passe devant`],
+    setup: ['Debout, pieds largeur de hanche, un haltère dans chaque main (ou poids du corps).', 'Recule une jambe en fente arrière, le genou frôle le sol.', "Sans t'arrêter debout, passe la même jambe devant en fente avant.", 'Reviens debout. Ça fait 1 répétition.'],
+    good: ["Genou d'appui aligné sur le 2e orteil", 'Buste droit, bassin horizontal', 'Tibia avant à peu près vertical en fente avant', "Du contrôle, pas d'élan"],
+    err: ["Genou qui rentre vers l'intérieur", 'Buste penché', 'Un pas trop court'] },
+  rdl: { name: 'RDL 1 jambe (arabesque)', short: 'RDL', star: true, sides: true, val: 8, unit: 'reps', target: '8 à 10 par jambe', load: 10, loadHint: '1 haltère de 10 kg',
+    fr: 'soulevé de terre roumain une jambe', en: 'single leg romanian deadlift dumbbell',
+    side: (s, o) => [`Jambe d'appui : ${s}`, `Haltère dans la main ${o}`],
+    setup: ["Debout sur une jambe, haltère dans la main opposée à la jambe d'appui.", "Genou d'appui fléchi de 15 à 20°, il ne bouge plus.", 'Penche le buste depuis la hanche, la jambe libre part tendue derrière.', "Va jusqu'à sentir l'arrière de la cuisse, puis remonte en serrant le fessier."],
+    good: ["Bassin parallèle au sol", 'Dos plat, jambe libre dans son alignement', "Genou d'appui au-dessus du pied", "L'haltère descend près de la jambe"],
+    err: ['Dos rond', "Hanche libre qui s'ouvre vers le plafond", "Genou d'appui qui se verrouille ou rentre"] },
+  squat: { name: "Squat 1 jambe (chaise)", short: 'Squat', sides: true, val: 6, unit: 'reps', target: '6 à 8 par jambe', load: 10, loadHint: '1 haltère contre la poitrine',
+    fr: 'squat une jambe sur chaise', en: 'single leg box squat',
+    side: (s, o) => [`Jambe d'appui : ${s}`, `Le pied ${o} reste décollé devant`],
+    setup: ['Debout devant une chaise, haltère tenu contre la poitrine.', "Sur une jambe, l'autre pied légèrement décollé devant.", "Descends en 3 s jusqu'à effleurer la chaise.", "Remonte sans t'asseoir."],
+    good: ['Genou aligné sur le 2e orteil tout le long', 'Bassin à niveau', 'Poids sur le milieu du pied', "Buste légèrement penché vers l'avant"],
+    err: ["Genou qui rentre vers l'intérieur", 'Bassin qui bascule', 'Se laisser tomber sur la chaise'] },
+  thrust: { name: 'Hip thrust 1 jambe', short: 'Hip thrust', star: true, sides: true, val: 15, unit: 'reps', target: '15 par jambe', load: 0, loadHint: 'Poids du corps',
+    fr: 'hip thrust une jambe au poids du corps', en: 'single leg hip thrust bodyweight',
+    side: (s, o) => [`Jambe d'appui : ${s}`, `Genou ${o} vers la poitrine`],
+    setup: ["Haut du dos sur le bord d'un banc ou canapé (environ 40 cm), bord sous la pointe des omoplates.", 'Bras écartés posés le long du banc, coudes ouverts.', "Pied d'appui à plat, largeur de hanche. L'autre genou vers la poitrine."],
+    good: ['Pousse dans le talon, pause 1 s en haut', "En haut : tibia vertical, genou dans l'axe du pied", "Menton rentré, regard vers l'avant", 'Côtes basses, dos non cambré', 'Bassin à niveau, le côté libre ne tombe pas'],
+    err: ['Cambrer au lieu de monter avec les fessiers', 'Bassin qui penche', 'Pied trop proche ou trop loin'] },
+  calf: { name: 'Montées de talon 1 jambe', short: 'Mollets', sides: true, val: 15, unit: 'reps', target: "15 à 20, jusqu'à l'échec", load: 0, loadHint: 'Charge max possible',
+    fr: 'montées de talon une jambe sur marche', en: 'single leg calf raise on step',
+    side: s => [`Jambe d'appui : ${s}`, "Une main au mur, pour l'équilibre seulement"],
+    setup: ["Avant du pied sur le bord d'une marche, talon dans le vide.", 'Genou tendu, une main au mur.', 'Monte le plus haut possible, pause 1 s.', 'Descends en 2 à 3 s sous le niveau de la marche.'],
+    good: ['Amplitude complète, en haut comme en bas', 'Poids sur le gros orteil et le 2e', 'Genou tendu'],
+    err: ["Cheville qui part vers l'extérieur", 'Rebond en bas', "S'appuyer sur le mur pour monter"] },
+  knees: { name: 'Montées de genoux', short: 'Genoux', drill: true, sets: 2, val: 20, unit: 'm', target: '20 m', load: null, max: 100,
+    fr: 'montées de genoux éducatif course à pied', en: 'high knees running drill', setup: ['Prévois 20 m dégagés.', 'Avance peu à chaque appui, le rythme compte plus que la vitesse.'],
+    good: ['Genoux à hauteur de hanche', "Appuis sur l'avant du pied", 'Bras actifs'], err: ['Buste qui part en arrière', 'Talons qui tapent le sol'] },
+  straight: { name: 'Jambes tendues', short: 'Tendues', drill: true, sets: 2, val: 20, unit: 'm', target: '20 m', load: null, max: 100,
+    fr: 'jambes tendues éducatif course à pied', en: 'straight leg run drill', setup: ['Prévois 20 m dégagés.', 'Jambes tendues, le pied revient vite sous toi.'],
+    good: ['Jambes tendues', 'Le pied griffe le sol sous la hanche', 'Buste droit'], err: ['Se pencher en arrière', 'Poser le pied loin devant'] },
+  rope: { name: 'Corde à sauter', short: 'Corde', drill: true, sets: 2, timed: true, val: 60, min: 10, max: 180, stepv: 10, unit: 's', target: '1 min', load: null, limit: 1,
+    fr: 'corde à sauter saut de base', en: 'jump rope basic bounce', setup: ['Corde réglée à hauteur des aisselles quand tu marches dessus.', "Arrête-toi si le genou dépasse 1/10."],
+    good: ["Petits sauts sur l'avant du pied", 'Genoux souples', 'Arrêt si genou > 1/10'], err: ['Sauter trop haut', 'Atterrir jambes raides'] },
+};
+const TYPES = { courte: ['plank', 'lunge', 'rdl', 'thrust'], complete: ['plank', 'lunge', 'rdl', 'squat', 'thrust', 'calf', 'knees', 'straight', 'rope'] };
+const LABEL = { courte: 'Séance courte', complete: 'Séance complète' };
+/* séries par côté : 2 en séance courte ; en complète, 3 pour les exercices ★ et 2 pour les autres */
+const setsFor = (type, ex) => EX[ex].sets || (type === 'complete' && EX[ex].star ? 3 : 2);
+const PREP = 5, DRILL_REST = 30, REST_OPTS = [45, 50, 60], REST_DEF = 50;
+const switchOf = ex => EX[ex].timed ? 5 : 3; // droite puis gauche : juste le temps de se replacer
+/* secondes par répétition, pour l'estimation : tempo de l'animation, pause en haut comprise */
+const TEMPO = { lunge: 9.8, rdl: 7, squat: 6.6, thrust: 4.5, calf: 5 }, DRILL_WORK = 20;
+const limitOf = ex => EX[ex].limit ?? 2;
+
+function buildSteps(type) {
+  const out = [];
+  for (const ex of TYPES[type]) for (let set = 1; set <= setsFor(type, ex); set++)
+    for (const side of EX[ex].sides ? ['droite', 'gauche'] : [null]) out.push({ ex, set, side });
+  return out;
+}
+
+/* =====================================================================
+   5. MÉMOIRE LOCALE (tout reste dans ce navigateur)
+   ===================================================================== */
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem('renfo.' + k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('renfo.' + k, JSON.stringify(v)); } catch { /* stockage indisponible : la séance continue */ } },
+};
+const prefs = Object.assign({ rest: REST_DEF, last: {} }, store.get('prefs', {}));
+if (!REST_OPTS.includes(prefs.rest)) prefs.rest = REST_DEF; // ancien réglage 60 / 75 / 90 s
+const vdb = { // vidéos perso : IndexedDB, jamais envoyées
+  open() { return new Promise((ok, ko) => { try { const r = indexedDB.open('renfo-videos', 1); r.onupgradeneeded = () => r.result.createObjectStore('v'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); } catch (e) { ko(e); } }); },
+  async run(mode, f) { const d = await vdb.open(); return new Promise((ok, ko) => { const t = d.transaction('v', mode), q = f(t.objectStore('v')); t.oncomplete = () => { ok(q.result); d.close(); }; t.onerror = t.onabort = () => { ko(t.error); d.close(); }; }); },
+  async get(id) { try { return await vdb.run('readonly', s => s.get(id)); } catch { return null; } },
+  async put(id, b) { try { await vdb.run('readwrite', s => s.put(b, id)); } catch { /* lue pour cette session seulement */ } },
+  async del(id) { try { await vdb.run('readwrite', s => s.delete(id)); } catch { /* rien à retirer */ } },
+};
+
+/* =====================================================================
+   6. SON, ÉCRAN ALLUMÉ
+   ===================================================================== */
+let AC = null;
+function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch { AC = null; } }
+function tone(f, at, dur, vol = .5) {
+  if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at;
+  o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.setValueAtTime(vol, t + dur - .05); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .02);
+}
+const beep = { log: [], ten() { beep.log.push('10s'); tone(660, 0, .18); tone(660, .28, .18); }, zero() { beep.log.push('0'); tone(988, 0, .16, .6); tone(988, .22, .16, .6); tone(1319, .44, .5, .6); }, tick() { beep.log.push('tick'); tone(520, 0, .09, .35); } };
+let lock = null;
+async function keepAwake(on) { try { if (on && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && document.body.dataset.screen === 'session') keepAwake(true); });
+
+/* =====================================================================
+   7. DÉROULÉ DE LA SÉANCE
+   S = { type, steps, logs, idx, phase, after, restEnd, restTotal, stopped, t0, t1 }
+   phases : set (à faire), prep / work (chrono), rest (récup ou changement de côté), last (dernière note)
+   ===================================================================== */
+let S = null, tab = 'good', entered = 0, homeEx = 'plank', flags = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => String(n).replace('.', ',');
+const loadText = (ex, c) => !c ? 'Poids du corps' : EX[ex].two ? `2 × ${fmt(c)} kg` : `${fmt(c)} kg`;
+const unitText = (ex, v) => EX[ex].unit === 'reps' ? `${fmt(v)} répétition${v > 1 ? 's' : ''}` : `${fmt(v)} ${EX[ex].unit}`;
+const other = s => s === 'droite' ? 'gauche' : 'droite';
+const save = () => store.set('session', S);
+
+function logOf(i) {
+  if (S.logs[i]) return S.logs[i];
+  const { ex } = S.steps[i], E = EX[ex], last = prefs.last[ex] || {};
+  let charge = E.load === null ? null : last.charge ?? E.load, val = E.timed ? last.val ?? E.val : E.val;
+  for (let k = i - 1; k >= 0; k--) if (S.steps[k].ex === ex && S.logs[k]) { charge = S.logs[k].charge; if (E.timed) val = S.logs[k].goal ?? S.logs[k].val; break; }
+  return S.logs[i] = { val, charge, pain: null, done: false };
+}
+const past = () => S.phase === 'rest' || S.phase === 'last';
+const editIdx = () => past() ? S.edit ?? S.after : S.idx;
+const setsOf = ex => Math.max(...S.steps.filter(s => s.ex === ex).map(s => s.set));
+/* séries que l'on peut noter maintenant : pendant la récup, la droite ET la gauche de la paire */
+const noted = () => { if (!past()) return [S.idx]; const a = S.steps[S.after]; return S.steps.map((s, i) => i).filter(i => S.steps[i].ex === a.ex && S.steps[i].set === a.set && S.logs[i]?.done); };
+const isSwitch = () => S.phase === 'rest' && S.steps[S.after].ex === S.steps[S.idx].ex && S.steps[S.after].set === S.steps[S.idx].set;
+const hurt = () => noted().find(i => (S.logs[i]?.pain ?? -1) > limitOf(S.steps[i].ex)) ?? -1;
+const danger = () => hurt() >= 0;
+const isOpen = i => !S.logs[i]?.done && !S.stopped[S.steps[i].ex];
+const nextOpen = i => { for (let k = i + 1; k < S.steps.length; k++) if (isOpen(k)) return k; return -1; };
+
+function start(type) {
+  audio(); S = { type, steps: buildSteps(type), logs: {}, idx: 0, phase: 'set', after: null, restEnd: 0, restTotal: 0, stopped: {}, t0: Date.now(), t1: null };
+  tab = 'good'; go('session'); enter(0);
+}
+function enter(i) { S.idx = i; S.phase = 'set'; S.after = S.edit = null; entered = Date.now(); tab = 'good'; flags = {}; logOf(i); save(); draw(); }
+
+function runWork() { S.phase = 'work'; const L = logOf(S.idx); L.goal = L.goal ?? L.val; S.workEnd = Date.now() + L.goal * 1000; entered = Date.now(); flags = {}; draw(); }
+/* fin de récup : au changement de côté du gainage, le chrono repart tout seul */
+function endRest() { const auto = isSwitch() && EX[S.steps[S.idx].ex].timed; enter(S.idx); if (auto) { logOf(S.idx).goal = logOf(S.idx).val; runWork(); } }
+function startWork() { audio(); S.phase = 'prep'; S.workEnd = Date.now() + PREP * 1000; logOf(S.idx).goal = logOf(S.idx).val; entered = Date.now(); flags = {}; draw(); }
+function endWork(full) {
+  const L = logOf(S.idx); if (!full) L.val = Math.max(0, Math.round(L.goal - (S.workEnd - Date.now()) / 1000));
+  completeSet();
+}
+function completeSet() {
+  const i = S.idx, st = S.steps[i], L = logOf(i); L.done = true;
+  const m = prefs.last[st.ex] = prefs.last[st.ex] || {}; if (L.charge !== null) m.charge = L.charge; if (EX[st.ex].timed) m.val = L.goal ?? L.val; store.set('prefs', prefs);
+  const n = nextOpen(i); S.after = S.edit = i; entered = Date.now(); flags = {};
+  if (n < 0) { S.phase = 'last'; if (noted().every(k => S.logs[k].pain !== null) && !danger()) return finish(); save(); return draw(); }
+  const nx = S.steps[n], sec = nx.ex === st.ex && nx.set === st.set ? switchOf(st.ex) : EX[nx.ex].drill && EX[st.ex].drill ? DRILL_REST : prefs.rest;
+  S.idx = n; S.phase = 'rest'; S.restTotal = sec; S.restEnd = Date.now() + sec * 1000; save(); draw();
+}
+function stopExercise() { // genou au-dessus du seuil
+  const i = hurt() >= 0 ? hurt() : editIdx(), ex = S.steps[i].ex; logOf(i); if (!S.logs[i].done) S.logs[i].cut = true; S.stopped[ex] = true;
+  const n = nextOpen(i); n < 0 ? finish() : enter(n);
+}
+function jumpEx(d) {
+  const ids = TYPES[S.type], cur = S.steps[S.phase === 'rest' || S.phase === 'last' ? S.after : S.idx].ex, k = ids.indexOf(cur) + d;
+  if (k < 0) return; if (k >= ids.length) return finish();
+  const list = S.steps.map((s, i) => i).filter(i => S.steps[i].ex === ids[k]); enter(list.find(i => !S.logs[i]?.done) ?? list[0]);
+}
+function finish() { S.t1 = Date.now(); S.phase = 'fini'; save(); keepAwake(false); go('recap'); drawRecap(); }
+
+function mainAction() {
+  if (!S || document.body.dataset.screen !== 'session') return;
+  if (danger()) return stopExercise();
+  const E = EX[S.steps[S.idx].ex], early = Date.now() - entered < 900; // évite le double appui involontaire
+  if (S.phase === 'set') return E.timed ? startWork() : completeSet();
+  if (early) return;
+  if (S.phase === 'prep') return runWork();
+  if (S.phase === 'work') return endWork(false);
+  if (S.phase === 'rest') return endRest();
+  if (S.phase === 'last') return finish();
+}
+
+function tick() {
+  if (!S || document.body.dataset.screen !== 'session') return;
+  const now = Date.now();
+  if (S.phase === 'rest') {
+    const left = Math.ceil((S.restEnd - now) / 1000);
+    if (danger()) return; // douleur trop haute : pas de relance automatique
+    if (S.restTotal <= 10) { if (left > 0 && left <= 3 && flags.p !== left) { flags.p = left; beep.tick(); } }
+    else if (left <= 10 && left > 0 && !flags.ten) { flags.ten = 1; beep.ten(); }
+    if (left <= 0) { beep.zero(); return endRest(); }
+    showCount(Math.max(0, left), left <= 10 ? 'soon' : '');
+  } else if (S.phase === 'prep') {
+    const left = Math.ceil((S.workEnd - now) / 1000);
+    if (left <= 3 && left > 0 && flags.p !== left) { flags.p = left; beep.tick(); }
+    if (left <= 0) { beep.zero(); return runWork(); }
+    showCount(left, 'soon');
+  } else if (S.phase === 'work') {
+    const left = Math.ceil((S.workEnd - now) / 1000);
+    if (left <= 10 && left > 0 && !flags.ten) { flags.ten = 1; beep.ten(); }
+    if (left <= 0) { beep.zero(); return endWork(true); }
+    showCount(left, 'run');
+  }
+}
+const mmss = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s);
+function showCount(n, cls) { const e = $('count'); if (!e) return; if (e.textContent !== mmss(n)) e.textContent = mmss(n); const p = $('panel'); if (p.dataset.cls !== cls) { p.dataset.cls = cls; p.className = 'panel count ' + cls; } }
+setInterval(tick, 100);
+
+/* =====================================================================
+   8. AFFICHAGE
+   ===================================================================== */
+function go(screen) {
+  document.body.dataset.screen = screen; scrollTo(0, 0);
+  if (screen === 'home') { $('slotHome').append($('stage')); drawHome(); }
+  if (screen === 'session') { $('slotSession').append($('stage')); keepAwake(true); }
+}
+const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+
+function estimate(type) { // secondes, avec les valeurs proposées par défaut
+  const st = buildSteps(type); let s = 0;
+  st.forEach((x, i) => { const E = EX[x.ex], n = st[i + 1], chained = x.side === 'gauche';
+    s += E.timed ? (prefs.last[x.ex]?.val ?? E.val) + (chained ? 0 : PREP) : E.drill ? DRILL_WORK : E.val * TEMPO[x.ex];
+    if (n) s += n.ex === x.ex && n.set === x.set ? switchOf(x.ex) : E.drill && EX[n.ex].drill ? DRILL_REST : prefs.rest; });
+  return s;
+}
+function drawHome() {
+  const min = t => `~${Math.round(estimate(t) / 60)} min`;
+  $('durC').textContent = `4 exos ★ en 2 séries, ${min('courte')}`; $('durL').textContent = `6 exos + gammes, ${min('complete')}`;
+  $('estC').textContent = 'Star plank, fentes, RDL, hip thrust. Droite puis gauche enchaînées.';
+  $('estL').textContent = '★ en 3 séries, squat et mollets en 2 séries, puis les gammes. Droite puis gauche enchaînées.';
+  $('restOpts').innerHTML = REST_OPTS.map(v => `<button data-act="rest" data-v="${v}" aria-pressed="${prefs.rest === v}">${v} s</button>`).join('');
+  $('moves').innerHTML = TYPES.complete.map(id => `<button data-act="peek" data-ex="${id}" aria-pressed="${homeEx === id}">${EX[id].star ? '★ ' : ''}${esc(EX[id].short)}</button>`).join('');
+  const old = store.get('session', null), ok = old && old.phase !== 'fini' && Date.now() - old.t0 < 4 * 3600e3;
+  $('resume').hidden = !ok; if (ok) $('resumeTxt').textContent = `${LABEL[old.type]} en cours : ${Object.values(old.logs).filter(l => l.done).length} séries faites sur ${old.steps.length}`;
+  showMove(homeEx, 'droite', true);
+}
+
+function draw() {
+  const st = S.steps[S.idx], E = EX[st.ex], L = logOf(S.idx), counting = S.phase !== 'set', dg = danger();
+  /* progression */
+  const curEx = S.phase === 'rest' || S.phase === 'last' ? S.steps[S.after].ex : st.ex;
+  const done = S.steps.filter((_, i) => S.logs[i]?.done).length;
+  $('prog').setAttribute('aria-label', `${done} séries faites sur ${S.steps.length}`);
+  $('prog').innerHTML = TYPES[S.type].map(id => { const ix = S.steps.map((s, i) => i).filter(i => S.steps[i].ex === id), d = ix.filter(i => S.logs[i]?.done).length;
+    return `<div style="flex:${EX[id].drill ? 5 : 6}" class="${id === curEx ? 'cur' : ''} ${S.stopped[id] ? 'stop' : ''}"><i><u style="width:${d / ix.length * 100}%"></u></i>${esc(EX[id].short)}</div>`; }).join('');
+  document.querySelector('[data-act=prevEx]').disabled = curEx === TYPES[S.type][0];
+  document.querySelector('[data-act=nextEx]').textContent = curEx === TYPES[S.type].at(-1) ? 'Voir le récap ▶' : 'Exercice suivant ▶';
+
+  const sd = st.side ? E.side(st.side, other(st.side)) : null, total = setsOf(st.ex), hi = hurt(), p = $('panel');
+  const alert = dg ? `<div class="alert" role="alert"><b>Arrête cet exercice, passe au suivant</b>Genou à ${S.logs[hi].pain}/10${S.steps[hi].side ? ` (côté ${masc(S.steps[hi].side)})` : ''}, la limite est ${limitOf(S.steps[hi].ex)}/10.</div>` : '';
+  p.dataset.cls = 'x';
+  if (S.phase === 'set') {
+    p.className = 'panel';
+    const last = prefs.last[st.ex];
+    p.innerHTML = `${alert}<h2>${E.star ? '<span class="side">★</span> ' : ''}${esc(E.name)}</h2>
+      <dl class="stats num"><div><dt>Série</dt><dd>${st.set}/${total}</dd></div><div><dt>${E.timed ? 'Durée' : E.drill ? 'Distance' : 'Répétitions'}</dt><dd id="stVal"></dd></div><div>${E.load === null ? '' : '<dt>Charge</dt><dd id="stLoad"></dd>'}</div></dl>
+      ${sd ? `<p class="sideline"><span class="side">${esc(sd[0])}</span><small>${esc(sd[1])}</small></p>` : ''}
+      <div class="sw"><button data-act="tab" data-v="good" aria-pressed="${tab === 'good'}">Repères</button><button data-act="tab" data-v="setup" aria-pressed="${tab === 'setup'}">Mise en place</button></div>
+      ${tab === 'good' ? `<div class="cues good"><ul>${li(E.good)}</ul></div><div class="cues err"><h3>À éviter</h3><ul>${li(E.err)}</ul></div>` : `<div class="cues setup"><ul>${li(E.setup)}</ul></div>`}`;
+    syncStats();
+  } else if (dg) {
+    const n = nextOpen0(); p.className = 'panel count';
+    p.innerHTML = `${alert}<p class="kick">${n < 0 ? "C'était le dernier exercice" : 'Exercice suivant : ' + esc(EX[S.steps[n].ex].name)}</p><p class="next"><small>Prends le temps de récupérer, rien ne se lance tout seul. Note mal saisie ? Corrige-la en bas et la séance reprend.</small></p>`;
+  } else if (S.phase === 'rest') {
+    p.className = 'panel count';
+    const prev = S.steps[S.after], sideOnly = isSwitch();
+    p.innerHTML = `${alert}<p class="kick">${sideOnly ? 'Change de côté' : 'Récupération'}</p><p class="big num${prev.ex !== st.ex ? ' sm' : ''}" id="count"></p>
+      <p class="next">Ensuite : ${esc(E.name)}, série ${st.set}/${total}${sd ? `<br><span class="side">${esc(sd[0])}</span>` : ''}<small>${esc(E.target)}${E.load === null ? '' : ', ' + loadText(st.ex, L.charge).toLowerCase()}</small></p>
+      ${prev.ex !== st.ex ? `<div class="cues setup"><h3>Mise en place</h3><ul>${li(E.setup)}</ul></div>` : `<div class="cues good"><h3>Repères</h3><ul>${li(E.good)}</ul></div>`}`;
+  } else if (S.phase === 'last') {
+    p.className = 'panel count';
+    p.innerHTML = `${alert}<p class="kick">Dernière série terminée</p><p class="next">Note ta douleur au genou en bas, pour les deux côtés, puis affiche le récap.</p>`;
+  } else {
+    p.className = 'panel count';
+    p.innerHTML = `<p class="kick">${S.phase === 'prep' ? 'Mets-toi en place' : st.ex === 'rope' ? 'Saute' : 'Tiens'} <span class="side">${st.side ? `(côté ${masc(st.side)})` : ''}</span></p><p class="big num" id="count"></p><div class="cues good"><ul>${li(E.good)}</ul></div>`;
+  }
+  drawFoot(); tick();
+  showMove(st.ex, st.side || 'droite', L.charge !== 0);
+  stage && stage.hold(S.phase === 'work' || S.phase === 'prep');
+}
+function syncStats() { // reflète les champs dans le grand affichage
+  if (S.phase !== 'set') return; const st = S.steps[S.idx], E = EX[st.ex], L = logOf(S.idx);
+  if ($('stVal')) $('stVal').textContent = E.unit === 'reps' ? E.target.match(/^[\d]+( à \d+)?/)[0] : `${L.val} ${E.unit}`;
+  if ($('stLoad')) $('stLoad').textContent = loadText(st.ex, L.charge);
+}
+function drawFoot() {
+  const i = editIdx(), st = S.steps[i], E = EX[st.ex], L = logOf(i), dg = danger(), after = past(), both = noted(), busy = S.phase === 'work' || S.phase === 'prep';
+  const vl = E.unit === 'reps' ? 'Répétitions faites' : E.unit === 'm' ? 'Distance (m)' : after ? 'Secondes tenues' : 'Durée (s)', sv = E.stepv || (E.unit === 'm' ? 5 : 1);
+  const step = (k, lbl, v, by, hint) => `<div class="fld"><span>${lbl}</span><div class="step"><button data-act="step" data-k="${k}" data-by="${-by}" aria-label="Moins" ${busy ? 'disabled' : ''}>−</button><input class="num" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" value="${v}" aria-label="${lbl}" ${busy ? 'disabled' : ''}><button data-act="step" data-k="${k}" data-by="${by}" aria-label="Plus" ${busy ? 'disabled' : ''}>+</button></div></div>`;
+  const main = dg ? ["Passer à l'exercice suivant", ''] : S.phase === 'set' ? E.timed ? ['Départ', `${PREP} s pour te placer`] : ['Série faite', ''] : S.phase === 'prep' ? ['Démarrer maintenant', ''] : S.phase === 'work' ? ['Série faite', 'arrête le chrono'] : S.phase === 'rest' ? isSwitch() ? ['Go', "côté " + masc(S.steps[S.idx].side)] : ['Passer', 'la récup'] : ['Voir le récap', ''];
+  if (dg && nextOpen0() < 0) main[0] = 'Arrêter et voir le récap';
+  $('foot').className = 'foot' + (dg ? ' danger' : '');
+  $('foot').innerHTML = `${after ? `<div class="who">À noter : ${esc(E.name)}, série ${st.set}/${setsOf(st.ex)}${both.length > 1 ? ' ' + both.map(k => `<button data-act="editSide" data-v="${k}" aria-pressed="${k === i}">Côté ${masc(S.steps[k].side)}${S.logs[k].pain === null ? ', douleur ?' : `, ${S.logs[k].pain}/10`}</button>`).join('') : st.side ? `, côté ${masc(st.side)}` : ''}</div>` : ''}
+    ${step('val', vl, L.val, sv)}${E.load === null ? '<span></span>' : step('charge', E.loadLbl || 'Charge (kg)', L.charge, 1)}
+    <div class="fld painf"><span>Douleur genou /10</span><div class="pain num">${Array.from({ length: 11 }, (_, n) => `<button data-act="pain" data-v="${n}" class="${n > limitOf(st.ex) ? 'hot' : ''}" aria-pressed="${L.pain === n}">${n}</button>`).join('')}</div></div>
+    <div class="gof"><button class="go primary${main[0].length > 14 ? ' long' : ''}" id="go" data-act="main">${main[0]}<small>${main[1] ? main[1] + ', ' : ''}barre d'espace</small></button></div>`;
+}
+function nextOpen0() { const i = editIdx(), ex = S.steps[i].ex; for (let k = i + 1; k < S.steps.length; k++) if (S.steps[k].ex !== ex && isOpen(k)) return k; return -1; }
+
+function setField(k, v, redraw) {
+  const i = editIdx(), E = EX[S.steps[i].ex], L = logOf(i); if (!Number.isFinite(v)) return;
+  v = Math.min(k === 'val' ? E.max || 60 : 300, Math.max(k === 'val' && S.phase === 'set' ? E.min || 0 : 0, Math.round(v * 100) / 100));
+  L[k] = v;
+  if (k === 'charge' && L.done) { const m = prefs.last[S.steps[i].ex]; if (m) m.charge = v; store.set('prefs', prefs); if (S.phase === 'rest' && S.steps[S.idx].ex === S.steps[i].ex) logOf(S.idx).charge = v; }
+  save(); syncStats(); if (stage) stage.set(S.steps[S.idx].ex, S.steps[S.idx].side || 'droite', logOf(S.idx).charge !== 0);
+  if (redraw) { const e = document.querySelector(`#foot input[data-k=${k}]`); if (e) e.value = v; }
+}
+
+/* Récap */
+const dur = ms => { const m = Math.round(ms / 60000); return m < 1 ? "moins d'1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+function summary() {
+  const rows = []; let max = null;
+  for (const id of TYPES[S.type]) {
+    const E = EX[id], ix = S.steps.map((s, i) => i).filter(i => S.steps[i].ex === id), dn = ix.filter(i => S.logs[i]?.done), seen = ix.filter(i => S.logs[i] && (S.logs[i].done || S.logs[i].cut));
+    const ps = seen.map(i => S.logs[i].pain).filter(p => p !== null), pm = ps.length ? Math.max(...ps) : null; if (pm !== null) max = Math.max(max ?? 0, pm);
+    const one = i => { const L = S.logs[i]; return L.cut ? 'interrompue' : `${fmt(L.val)}${E.unit === 'reps' ? '' : ' ' + E.unit}`; };
+    const sides = E.sides ? ['droite', 'gauche'] : [null];
+    const reps = sides.map(sd => [sd, seen.filter(i => S.steps[i].side === sd).map(one).join(', ')]).filter(x => x[1]);
+    const ch = [...new Set(dn.map(i => S.logs[i].charge).filter(c => c !== null))].sort((a, b) => a - b);
+    rows.push({ id, name: E.name, done: dn.length, total: ix.length, reps, unit: E.unit, charge: E.load === null ? null : ch.map(c => loadText(id, c)).join(' puis ') || null, pain: pm, seen: seen.length, stopped: !!S.stopped[id] });
+  }
+  return { rows, max };
+}
+const painTxt = p => p === null ? 'non notée' : `${p}/10`;
+function recapText() {
+  const { rows, max } = summary(), out = [`${LABEL[S.type]}, ${new Date(S.t0).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, `Durée totale : ${dur(S.t1 - S.t0)}`, `Douleur genou max : ${painTxt(max)}`, ''];
+  rows.forEach((r, i) => {
+    out.push(`${i + 1}. ${r.name} : ${r.done}/${r.total} séries${r.stopped ? ' (arrêté, douleur genou)' : ''}`);
+    r.reps.forEach(([s, t]) => out.push(`   ${s ? (s[0].toUpperCase() + s.slice(1)) + ' : ' : ''}${t}${r.unit === 'reps' && /\d/.test(t) ? ' reps' : ''}`));
+    if (r.done && r.charge) out.push(`   Charge : ${r.charge}`);
+    if (r.seen) out.push(`   Douleur max : ${painTxt(r.pain)}`);
+  });
+  return out.join('\n');
+}
+function drawRecap() {
+  const { rows, max } = summary(), left = S.steps.some((_, i) => isOpen(i));
+  $('recap').innerHTML = `<h1>${left ? 'Séance arrêtée' : 'Séance terminée'}</h1>
+    <dl class="kpi num"><div><dt>Durée totale</dt><dd>${dur(S.t1 - S.t0)}</dd></div><div><dt>Séries faites</dt><dd>${rows.reduce((a, r) => a + r.done, 0)}/${S.steps.length}</dd></div><div><dt>Douleur genou max</dt><dd>${painTxt(max)}</dd></div></dl>
+    <div class="acts"><button class="primary" data-act="copy" id="copy">Copier le récap</button>${left ? '<button data-act="back">Reprendre la séance</button>' : ''}<button data-act="home">Retour à l'accueil</button></div>
+    <div class="tw"><table class="num"><thead><tr><th>Exercice</th><th>Séries</th><th>Réalisé</th><th>Charge</th><th>Douleur max</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.name)}${r.stopped ? '<br><span style="color:var(--bad)">Arrêté, douleur</span>' : ''}</td><td>${r.done}/${r.total}</td><td>${r.reps.map(([s, t]) => `${s ? s[0].toUpperCase() + s.slice(1) + ' : ' : ''}${t}`).join('<br>') || 'Pas fait'}</td><td>${r.done && r.charge ? r.charge : ''}</td><td>${r.seen ? painTxt(r.pain) : ''}</td></tr>`).join('')}</tbody></table></div>
+    <textarea id="txt" readonly aria-label="Récap en texte brut"></textarea>`;
+  $('txt').value = recapText();
+}
+async function copyRecap() {
+  let ok = false; try { await navigator.clipboard.writeText($('txt').value); ok = true; } catch { $('txt').select(); try { ok = document.execCommand('copy'); } catch { ok = false; } }
+  $('copy').textContent = ok ? 'Récap copié ✓' : 'Copie bloquée : sélectionne le texte ci-dessous'; setTimeout(() => { if ($('copy')) $('copy').textContent = 'Copier le récap'; }, 3000);
+}
+
+/* Scène : animation et vidéo perso */
+let stage = null, shown = null, vids = {}, vidOn = {};
+function showMove(id, side, loaded) {
+  const E = EX[id]; if (stage) stage.set(id, side, loaded);
+  $('yt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${E.fr} ${E.en}`);
+  $('legend').innerHTML = `${id === 'straight' ? '' : `<span><i style="background:var(--ok)"></i>${esc(E.legend || 'Genou vers 2e orteil')}</span>`}${id === 'plank' ? '' : '<span><i style="background:var(--lvl)"></i>Bassin à niveau</span>'}${E.drill ? '' : `<span><i style="background:var(--work);height:.9rem;width:.9rem"></i>${id === 'plank' ? 'Côté au sol' : "Jambe d'appui"}</span>`}`;
+  if (shown !== id) { shown = id; if (!(id in vids)) { vids[id] = null; vdb.get(id).then(b => { if (b && !vids[id]) { vids[id] = URL.createObjectURL(b); vidOn[id] = true; if (shown === id) syncVid(); } }); } }
+  syncVid();
+}
+function syncVid() {
+  const u = vids[shown], on = !!u && vidOn[shown], v = $('vid');
+  $('addVid').hidden = !!u; $('togVid').hidden = $('delVid').hidden = !u; $('togVid').textContent = on ? "Voir l'animation" : 'Voir ma vidéo';
+  v.hidden = !on; $('views').style.visibility = on ? 'hidden' : ''; $('caption').hidden = on; $('noGL').hidden = on || !glFail;
+  if (on) { if (v.src !== u) v.src = u; v.play().catch(() => {}); } else v.pause();
+}
+function takeVideo(f) {
+  if (!f || !f.type.startsWith('video/')) return; const id = shown; if (vids[id]) URL.revokeObjectURL(vids[id]);
+  vids[id] = URL.createObjectURL(f); vidOn[id] = true; syncVid(); vdb.put(id, f);
+}
+$('file').addEventListener('change', e => { takeVideo(e.target.files[0]); e.target.value = ''; });
+for (const ev of ['dragover', 'dragleave', 'drop']) $('stage').addEventListener(ev, e => { e.preventDefault(); $('stage').classList.toggle('drop', ev === 'dragover'); if (ev === 'drop') takeVideo(e.dataTransfer.files[0]); });
+function pressView(v) { document.querySelectorAll('[data-act=view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+
+/* Actions */
+const ACT = {
+  start: d => start(d.type), rest: d => { prefs.rest = +d.v; store.set('prefs', prefs); drawHome(); }, beep: () => { audio(); beep.ten(); setTimeout(beep.zero, 900); },
+  peek: d => { homeEx = d.ex; drawHome(); }, resume: () => { audio(); S = store.get('session', null); if (!S) return; go('session'); entered = Date.now(); flags = {}; if (S.phase === 'last') draw(); else enter(S.idx); },
+  main: mainAction, prevEx: () => jumpEx(-1), nextEx: () => jumpEx(1), stopSession: finish, tab: d => { tab = d.v; draw(); },
+  step: d => { const L = logOf(editIdx()); setField(d.k, (L[d.k] || 0) + +d.by, true); },
+  pain: d => { const L = logOf(editIdx()), v = +d.v; L.pain = L.pain === v ? null : v; save(); draw();  },
+  editSide: d => { S.edit = +d.v; drawFoot(); },
+  copy: copyRecap, home: () => { stage && stage.hold(false); go('home'); }, back: () => { S.t1 = null; go('session'); const n = nextOpen(-1); enter(isOpen(S.idx) ? S.idx : n); },
+  view: d => { stage && stage.view(d.v); pressView(d.v); }, toggleVid: () => { vidOn[shown] = !vidOn[shown]; syncVid(); },
+  delVid: () => { URL.revokeObjectURL(vids[shown]); vids[shown] = null; vdb.del(shown); syncVid(); },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; ACT[b.dataset.act](b.dataset); if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
+document.addEventListener('input', e => { const k = e.target.dataset?.k; if (k && e.target.value !== '') setField(k, parseFloat(e.target.value), false); });
+document.addEventListener('focusout', e => { const k = e.target.dataset?.k; if (k && e.target.tagName === 'INPUT' && S) e.target.value = logOf(editIdx())[k]; });
+document.addEventListener('keydown', e => {
+  if (e.code === 'Enter' && e.target.matches('.step input')) return e.target.blur();
+  if (e.code !== 'Space' || document.body.dataset.screen !== 'session') return;
+  if (e.target.closest('button,a,label')) return; // navigation au clavier : l'espace active l'élément ciblé
+  e.preventDefault(); if (e.repeat) return; if (e.target.matches('input')) e.target.blur(); mainAction();
+});
+
+/* Chargement de Three.js (deux CDN), l'appli marche même si ça échoue */
+let glFail = false;
+(async () => {
+  for (const u of ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', 'https://unpkg.com/three@0.170.0/build/three.module.min.js']) {
+    try {
+      const T = await import(u); stage = createStage(T, $('gl')); stage.onFree = () => pressView(''); stage.onCaption(c => $('cap').textContent = c);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) ACT.view({ v: 'trois' });
+      break;
+    } catch (e) { stage = null; console.warn('3D indisponible', u, e); }
+  }
+  glFail = !stage; if (S && document.body.dataset.screen === 'session') draw(); else drawHome();
+})();
+go('home');
+</script>
+</body>
+</html>
