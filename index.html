@@ -46,6 +46,7 @@ body[data-screen=recap] #recap{display:block;height:auto;min-height:100vh}
 .caption{position:absolute;left:0;right:0;bottom:0;padding:2.6rem 1.2rem .8rem;background:linear-gradient(transparent,rgba(13,18,24,.93) 45%);pointer-events:none}
 .caption p{font-family:var(--cond);font-weight:700;font-size:2.15rem;line-height:1.1}
 .legend{display:flex;gap:1.3rem;flex-wrap:wrap;font-size:1.15rem;color:var(--soft);margin-top:.35rem}
+.legend b{font-weight:inherit}
 .legend i{display:inline-block;width:1.6rem;height:.35rem;border-radius:1rem;vertical-align:middle;margin-right:.45rem}
 #noGL{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:2rem;font-size:1.5rem;gap:1rem}
 #stage.drop::after{content:"Dépose ta vidéo ici";position:absolute;inset:.6rem;border:.3rem dashed var(--lvl);border-radius:1rem;display:grid;place-content:center;font-size:2.4rem;font-weight:700;background:rgba(13,18,24,.85)}
@@ -493,7 +494,8 @@ function makeMoves(T, rig) {
         armF: { h: [.66, .447, -.10], pole: [0, -.15, -1], hd: [1, 0, .25] },
       };
     },
-    lines: J => [['ok', J.kneeW, J.toeW], ['lvl', J.hipW, J.hipF]],
+    /* de côté : le tibia ; de face : le genou dans l'axe du pied */
+    lines: (J, t, side) => [['ok', J.kneeW, side ? J.ankW : J.toeW], ['lvl', J.hipW, J.hipF]],
     arrows: (t, J) => [
       [J.P.clone().add(V(.3, -.12, 0)), V(0, 1, 0), .34, win(t, .6, 2.6)],
       [J.heelW.clone().add(V(-.16, .26, .02)), V(0, -1, 0), .22, win(t, .6, 2.6)],
@@ -732,9 +734,10 @@ function createStage(T, host) {
   const UP = V(0, 1, 0);
   const span = (o, a, b) => { const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.scale.y = l; o.quaternion.setFromUnitVectors(UP, d.normalize()); };
 
-  let cur = 'rdl', t = 0, loaded = true, hold = false, last = 0, looped = false, capCb = null, lastCap = '', J = null, clock = 0;
+  let cur = 'rdl', t = 0, loaded = true, hold = false, last = 0, looped = false, sideCb = null, lastSide = null, capCb = null, lastCap = '', J = null, clock = 0;
   const camS = { mode: 'orbit', az: -40, el: 10, tAz: -40, tEl: 10, r: 4.5, c: V(0, .8, 0), first: true };
 
+  const isSide = () => Math.abs(Math.sin(camS.az * RAD)) > .42; // plus de 25° par rapport à la face (ou au dos)
   function apply(time) {
     const mv = moves[cur]; J = solve(mv.pose(time));
     for (const s of ['W', 'F']) {
@@ -776,7 +779,7 @@ function createStage(T, host) {
     /* repères */
     lines.forEach(o => o.visible = false); dots.forEach(o => o.visible = false); ref.visible = false;
     let li = 0, di = 0;
-    for (const [c, a, b] of mv.lines(J, time)) {
+    for (const [c, a, b] of mv.lines(J, time, isSide())) {
       const o = lines[li++]; o.visible = true; o.material.color.set(COL[c]);
       if (c === 'lvl') { const d = b.clone().sub(a).normalize(), A = a.clone().addScaledVector(d, -.17), Z = b.clone().addScaledVector(d, .17); span(o, A, Z);
         ref.visible = true; const cy = (a.y + b.y) / 2; span(ref, V(A.x - .1, cy, (a.z + b.z) / 2), V(Z.x + .1, cy, (a.z + b.z) / 2)); }
@@ -817,6 +820,7 @@ function createStage(T, host) {
     const op = mv.fade ? smooth((mv.T - t) / mv.fade) * (looped ? smooth(t / mv.fade) : 1) : 1;
     renderer.domElement.style.opacity = op;
     placeCam(dt); apply(t); renderer.render(scene, cam);
+    if (isSide() !== lastSide) { lastSide = isSide(); sideCb && sideCb(lastSide); }
   }
 
   function view(mode) {
@@ -842,6 +846,7 @@ function createStage(T, host) {
     /* gainage : repart de la mise en place */
     restart() { if (moves[cur].hold) { t = 0; clock = 0; looped = false; } },
     hold(v) { hold = v; }, view, get mode() { return camS.mode; },
+    onSide(f) { sideCb = f; lastSide = null; }, get side() { return isSide(); },
     onCaption(f) { capCb = f; lastCap = ''; },
     /* contrôle qualité : fige une image précise */
     snap(id, side, time, az, el) { api.set(id, side, true); api.paused = true; clock = time; camS.mode = 'libre'; camS.az = camS.tAz = az; const c = moves[id].cam; camS.tEl = el ?? c.el; camS.first = true; apply(time); placeCam(0); renderer.render(scene, cam); return J; },
@@ -885,7 +890,7 @@ const EX = {
     side: (s, o) => [`Jambe d'appui : ${s}`, `Genou ${o} vers la poitrine`],
     setup: ["Haut du dos sur le bord d'un banc ou canapé (environ 40 cm), bord sous la pointe des omoplates.", 'Bras écartés posés le long du banc, coudes ouverts.', "Pied d'appui à plat, largeur de hanche. L'autre genou vers la poitrine."],
     good: ['Pousse dans le talon, pause 1 s en haut', "En haut : tibia vertical, genou dans l'axe du pied", "Menton rentré, regard vers l'avant", 'Côtes basses, dos non cambré', 'Bassin à niveau, le côté libre ne tombe pas'],
-    err: ['Cambrer au lieu de monter avec les fessiers', 'Bassin qui penche', 'Pied trop proche ou trop loin'] },
+    legendSide: 'Tibia vertical en haut', err: ['Cambrer au lieu de monter avec les fessiers', 'Bassin qui penche', 'Pied trop proche ou trop loin'] },
   calf: { name: 'Montées de talon 1 jambe', short: 'Mollets', sides: true, val: 15, unit: 'reps', target: "15 à 20, jusqu'à l'échec", load: 0, loadHint: 'Charge max possible',
     fr: 'montées de talon une jambe sur marche', en: 'single leg calf raise on step',
     side: s => [`Jambe d'appui : ${s}`, "Une main au mur, pour l'équilibre seulement"],
@@ -1200,7 +1205,7 @@ let stage = null, shown = null, vids = {}, vidOn = {};
 function showMove(id, side, loaded) {
   const E = EX[id]; if (stage) stage.set(id, side, loaded);
   $('yt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${E.fr} ${E.en}`);
-  $('legend').innerHTML = `${id === 'straight' ? '' : `<span><i style="background:var(--ok)"></i>${esc(E.legend || 'Genou vers 2e orteil')}</span>`}${id === 'plank' ? '' : '<span><i style="background:var(--lvl)"></i>Bassin à niveau</span>'}${E.drill ? '' : `<span><i style="background:var(--work);height:.9rem;width:.9rem"></i>${id === 'plank' ? 'Côté au sol' : "Jambe d'appui"}</span>`}`;
+  $('legend').innerHTML = `${id === 'straight' ? '' : `<span><i style="background:var(--ok)"></i><b id="okTxt">${okText(id)}</b></span>`}${id === 'plank' ? '' : '<span><i style="background:var(--lvl)"></i>Bassin à niveau</span>'}${E.drill ? '' : `<span><i style="background:var(--work);height:.9rem;width:.9rem"></i>${id === 'plank' ? 'Côté au sol' : "Jambe d'appui"}</span>`}`;
   if (shown !== id) { shown = id; if (!(id in vids)) { vids[id] = null; vdb.get(id).then(b => { if (b && !vids[id]) { vids[id] = URL.createObjectURL(b); vidOn[id] = true; if (shown === id) syncVid(); } }); } }
   syncVid();
 }
@@ -1216,6 +1221,8 @@ function takeVideo(f) {
 }
 $('file').addEventListener('change', e => { takeVideo(e.target.files[0]); e.target.value = ''; });
 for (const ev of ['dragover', 'dragleave', 'drop']) $('stage').addEventListener(ev, e => { e.preventDefault(); $('stage').classList.toggle('drop', ev === 'dragover'); if (ev === 'drop') takeVideo(e.dataTransfer.files[0]); });
+/* légende de la ligne verte : pour le hip thrust, elle suit l'angle de vue */
+function okText(id) { const E = EX[id]; return esc(E.legendSide && stage && stage.side ? E.legendSide : E.legend || 'Genou vers 2e orteil'); }
 function pressView(v) { document.querySelectorAll('[data-act=view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 
 /* Actions */
@@ -1245,7 +1252,7 @@ let glFail = false;
 (async () => {
   for (const u of ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', 'https://unpkg.com/three@0.170.0/build/three.module.min.js']) {
     try {
-      const T = await import(u); stage = createStage(T, $('gl')); stage.onFree = () => pressView(''); stage.onCaption(c => $('cap').textContent = c);
+      const T = await import(u); stage = createStage(T, $('gl')); stage.onFree = () => pressView(''); stage.onCaption(c => $('cap').textContent = c); stage.onSide(() => { if ($('okTxt')) $('okTxt').innerHTML = okText(shown); });
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) ACT.view({ v: 'trois' });
       break;
     } catch (e) { stage = null; console.warn('3D indisponible', u, e); }
